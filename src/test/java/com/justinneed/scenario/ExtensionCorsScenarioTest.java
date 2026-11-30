@@ -20,6 +20,9 @@ class ExtensionCorsScenarioTest extends ScenarioTestSupport {
 
     private static final String EXTENSION_ORIGIN =
             "chrome-extension://pgmclbgdbaiigahdhpnieemifhgoikpa";
+    /** 크롬 웹 스토어가 준 ID (#143). 옮기는 동안 옛 ID 와 같이 허용한다. */
+    private static final String STORE_EXTENSION_ORIGIN =
+            "chrome-extension://degccnebdphijlnfckdgbiomebonggfg";
     private static final String OTHER_EXTENSION_ORIGIN =
             "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private static final String FE_ORIGIN = "http://localhost:3000";
@@ -50,6 +53,22 @@ class ExtensionCorsScenarioTest extends ScenarioTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(
                         header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, EXTENSION_ORIGIN));
+    }
+
+    @Test
+    @DisplayName("스토어 확장 ID 의 사전 요청도 통과한다 (#143)")
+    void storeExtensionPreflight() throws Exception {
+        mvc.perform(
+                        options("/members/me")
+                                .header(HttpHeaders.ORIGIN, STORE_EXTENSION_ORIGIN)
+                                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET")
+                                .header(
+                                        HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS,
+                                        "authorization"))
+                .andExpect(status().isOk())
+                .andExpect(
+                        header().string(
+                                HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, STORE_EXTENSION_ORIGIN));
     }
 
     @Test

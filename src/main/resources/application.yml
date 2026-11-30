@@ -75,7 +75,7 @@ app:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
     # 크롬 확장 출처 (확장 background 요청의 Origin). allowed-origins 와 합쳐 허용 — 운영 env 를 안 고쳐도 배포만으로 적용된다
     # ID 는 확장 manifest 의 key 로 고정한 값 (비밀값 아님). 쉼표로 여러 개
-    extension-origins: ${CORS_EXTENSION_ORIGINS:chrome-extension://pgmclbgdbaiigahdhpnieemifhgoikpa}
+    extension-origins: ${CORS_EXTENSION_ORIGINS:chrome-extension://pgmclbgdbaiigahdhpnieemifhgoikpa,chrome-extension://degccnebdphijlnfckdgbiomebonggfg}
   # AI 분석 컨테이너. Spring → AI 분석 알림, AI → Spring 입력 조회 · 결과 콜백(/internal/ai/**) 모두 같은 내부 토큰을 쓴다
   ai:
     base-url: ${AI_BASE_URL:http://localhost:8000}
