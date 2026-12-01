@@ -11,6 +11,21 @@ import org.springframework.data.repository.query.Param;
 public interface SessionCollectionRepository extends JpaRepository<SessionCollection, Long> {
 
     // 이 기능 이전에 만든 세션은 행이 없다. 세션 행을 잠근 뒤에 호출한다
+    // 다시 합칠 처리 대기 세션 (지운 세션 · 확장 청크가 아닌 세션 · 다 시도한 세션은 뺀다), 오래된 것부터
+    @Query(
+            """
+            select session.id
+            from BrowsingSession session
+            where session.status = com.justinneed.session.management.domain.SessionStatus.MERGE_PENDING
+              and session.deletedAt is null
+              and session.collectorSessionId is not null
+              and not exists (select 1 from SessionCollection collection
+                              where collection.sessionId = session.id
+                                and collection.remergeAttempts >= :maxAttempts)
+            order by session.id
+            """)
+    List<Long> findRemergeCandidates(@Param("maxAttempts") int maxAttempts);
+
     default SessionCollection getOrCreate(Long sessionId) {
         return findById(sessionId).orElseGet(() -> save(new SessionCollection(sessionId)));
     }

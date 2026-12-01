@@ -22,8 +22,8 @@ import com.justinneed.community.domain.NodeVisibility;
 import com.justinneed.community.graph.CommunityNode;
 import com.justinneed.community.graph.CommunityNodeRepository;
 import com.justinneed.session.analysis.AiInternalToken;
-import com.justinneed.session.analysis.domain.SessionRawPayload;
 import com.justinneed.session.analysis.domain.SessionResult;
+import com.justinneed.session.analysis.domain.TestRawPayloads;
 import com.justinneed.session.analysis.repository.SessionRawPayloadRepository;
 import com.justinneed.session.analysis.repository.SessionResultRepository;
 import com.justinneed.session.management.domain.BrowsingSession;
@@ -274,7 +274,7 @@ class CommunityCardScenarioTest extends ScenarioTestSupport {
         patchSession(Map.of("isPublic", true));
         ReflectionTestUtils.setField(rome, "status", SessionStatus.FAILED);
         rawPayloads.saveAndFlush(
-                new SessionRawPayload(
+                TestRawPayloads.of(
                         rome.getId(),
                         me.getId(),
                         Map.of("kind", "rbc-session", "pages", List.of()),

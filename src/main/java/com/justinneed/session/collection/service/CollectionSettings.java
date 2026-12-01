@@ -21,5 +21,8 @@ public record CollectionSettings(
         @Value("${app.collection.callback-timeout:30m}") Duration callbackTimeout,
         // 합치지 못할 때(원본 형식 오류 등) 시도하는 횟수. 다 차면 FAILED
         @Value("${app.collection.merge-max-attempts:3}") int mergeMaxAttempts,
-        // 합칠 청크 payload(JSON 글자 수)의 합 상한. 넘으면 메모리에 올리지 않고 처리 대기(MERGE_PENDING)로 보류
-        @Value("${app.collection.merge-max-chars:20000000}") long mergeMaxChars) {}
+        // 합칠 청크 payload(JSON 글자 수)의 합 상한. 넘으면 합치지 않고 처리 대기(MERGE_PENDING)로 보류.
+        // 청크는 하나씩 읽어 합치므로 메모리 상한이 아니라 비정상적으로 큰 세션을 거르는 값이다
+        @Value("${app.collection.merge-max-chars:200000000}") long mergeMaxChars,
+        // 합친 결과(세션 원본 JSON 글자 수) 상한. 합치는 도중 넘을 것이 보이면 멈추고 처리 대기(MERGE_PENDING)로 보류
+        @Value("${app.collection.merge-max-output-chars:40000000}") long mergeMaxOutputChars) {}

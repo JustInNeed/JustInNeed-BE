@@ -19,7 +19,7 @@ import com.justinneed.auth.repository.MemberRepository;
 import com.justinneed.global.exception.CustomException;
 import com.justinneed.global.exception.ErrorCode;
 import com.justinneed.session.analysis.client.AiAnalysisClient;
-import com.justinneed.session.analysis.domain.SessionRawPayload;
+import com.justinneed.session.analysis.domain.TestRawPayloads;
 import com.justinneed.session.analysis.dto.AiAnalyzeRequest;
 import com.justinneed.session.analysis.repository.SessionRawPayloadRepository;
 import com.justinneed.session.analysis.service.AnalysisRequestService;
@@ -217,7 +217,7 @@ class AnalysisRequestServiceTest {
         verify(aiClient, times(2)).requestAnalysis(any());
         assertThat(status(sessionId)).isEqualTo(SessionStatus.FAILED);
         assertThat(collection(sessionId).getFailedAt()).isNotNull();
-        assertThat(rawRepository.findById(sessionId).orElseThrow().getExpiresAt()).isNotNull();
+        assertThat(rawRepository.findExpiresAt(sessionId).orElse(null)).isNotNull();
     }
 
     @Test
@@ -375,7 +375,7 @@ class AnalysisRequestServiceTest {
             session.startAnalysis(LocalDateTime.of(2026, 10, 30, 10, 30));
         }
         Long sessionId = sessionRepository.save(session).getId();
-        rawRepository.save(new SessionRawPayload(sessionId, userId, raw, LocalDateTime.now()));
+        rawRepository.save(TestRawPayloads.of(sessionId, userId, raw, LocalDateTime.now()));
         return sessionId;
     }
 

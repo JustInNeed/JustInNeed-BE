@@ -104,8 +104,7 @@ class ExcludedUrlCollectionScenarioTest extends ScenarioTestSupport {
         verify(aiClient, timeout(5000)).requestAnalysis(any());
         await().atMost(5, TimeUnit.SECONDS)
                 .until(() -> row().getStatus() == SessionStatus.ANALYZING);
-        return objectMapper.valueToTree(
-                rawPayloads.findById(row().getId()).orElseThrow().getPayload());
+        return objectMapper.readTree(rawPayloads.findPayloadJson(row().getId()).orElseThrow());
     }
 
     private BrowsingSession row() {

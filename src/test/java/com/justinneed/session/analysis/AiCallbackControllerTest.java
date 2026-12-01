@@ -5,7 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.justinneed.session.analysis.domain.SessionRawPayload;
+import com.justinneed.session.analysis.domain.TestRawPayloads;
 import com.justinneed.session.analysis.repository.SessionRawPayloadRepository;
 import com.justinneed.session.chunk.domain.SessionRawChunk;
 import com.justinneed.session.chunk.repository.SessionRawChunkRepository;
@@ -64,7 +64,7 @@ class AiCallbackControllerTest {
                 objectMapper.readValue(
                         AnalysisResultServiceTest.RAW_JSON, new TypeReference<>() {});
         rawRepository.save(
-                new SessionRawPayload(sessionId, 1L, raw, LocalDateTime.of(2026, 10, 30, 10, 30)));
+                TestRawPayloads.of(sessionId, 1L, raw, LocalDateTime.of(2026, 10, 30, 10, 30)));
         chunkRepository.save(
                 new SessionRawChunk(
                         1L,
@@ -155,7 +155,7 @@ class AiCallbackControllerTest {
     private void assertFailureRecorded() {
         assertThat(collectionRepository.findById(sessionId).orElseThrow().getFailedAt())
                 .isNotNull();
-        assertThat(rawRepository.findById(sessionId).orElseThrow().getExpiresAt()).isNotNull();
+        assertThat(rawRepository.findExpiresAt(sessionId).orElse(null)).isNotNull();
         assertThat(chunkRepository.countByUserIdAndCollectorSessionId(1L, COLLECTOR_ID))
                 .isEqualTo(1);
     }

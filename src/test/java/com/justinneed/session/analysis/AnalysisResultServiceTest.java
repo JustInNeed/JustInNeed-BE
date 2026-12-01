@@ -9,8 +9,8 @@ import com.justinneed.auth.repository.MemberRepository;
 import com.justinneed.global.exception.CustomException;
 import com.justinneed.global.exception.ErrorCode;
 import com.justinneed.session.analysis.domain.ClusterModelScope;
-import com.justinneed.session.analysis.domain.SessionRawPayload;
 import com.justinneed.session.analysis.domain.SessionResult;
+import com.justinneed.session.analysis.domain.TestRawPayloads;
 import com.justinneed.session.analysis.dto.AiAnalysisResult;
 import com.justinneed.session.analysis.repository.AiClusterModelRepository;
 import com.justinneed.session.analysis.repository.SessionRawPayloadRepository;
@@ -119,7 +119,7 @@ class AnalysisResultServiceTest {
         sessionId = session.getId();
         Map<String, Object> raw = objectMapper.readValue(RAW_JSON, new TypeReference<>() {});
         rawRepository.save(
-                new SessionRawPayload(
+                TestRawPayloads.of(
                         sessionId, USER_ID, raw, LocalDateTime.of(2026, 10, 30, 10, 30)));
     }
 
@@ -183,7 +183,7 @@ class AnalysisResultServiceTest {
         assertThat(modelRepository.findByScopeAndUserId(ClusterModelScope.USER, USER_ID))
                 .hasValueSatisfying(model -> assertThat(model.getSessionCount()).isEqualTo(1));
 
-        LocalDateTime expiresAt = rawRepository.findById(sessionId).orElseThrow().getExpiresAt();
+        LocalDateTime expiresAt = rawRepository.findExpiresAt(sessionId).orElse(null);
         assertThat(expiresAt).isAfter(LocalDateTime.now().plusDays(20));
     }
 
@@ -346,7 +346,7 @@ class AnalysisResultServiceTest {
         assertThat(session.getSummary()).isNull();
         assertThat(resultRepository.findById(sessionId)).isEmpty();
         // 실패해도 원본은 21일 동안 남아 재분석할 수 있다
-        assertThat(rawRepository.findById(sessionId).orElseThrow().getExpiresAt()).isNotNull();
+        assertThat(rawRepository.findExpiresAt(sessionId).orElse(null)).isNotNull();
     }
 
     private AiAnalysisResult result(String json) {

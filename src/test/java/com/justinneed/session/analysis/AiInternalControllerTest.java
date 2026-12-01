@@ -9,8 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.justinneed.session.analysis.domain.AiClusterModel;
 import com.justinneed.session.analysis.domain.ClusterModelScope;
-import com.justinneed.session.analysis.domain.SessionRawPayload;
 import com.justinneed.session.analysis.domain.SessionResult;
+import com.justinneed.session.analysis.domain.TestRawPayloads;
 import com.justinneed.session.analysis.repository.AiClusterModelRepository;
 import com.justinneed.session.analysis.repository.SessionRawPayloadRepository;
 import com.justinneed.session.analysis.repository.SessionResultRepository;
@@ -64,7 +64,7 @@ class AiInternalControllerTest {
     @BeforeEach
     void setUp() {
         sessionId = session(USER_ID, SessionStatus.ANALYZING).getId();
-        rawRepository.save(new SessionRawPayload(sessionId, USER_ID, RAW, LocalDateTime.now()));
+        rawRepository.save(TestRawPayloads.of(sessionId, USER_ID, RAW, LocalDateTime.now()));
         collectionRepository.save(new SessionCollection(sessionId));
     }
 
@@ -142,7 +142,7 @@ class AiInternalControllerTest {
                         SessionStatus.COMPLETED,
                         SessionStatus.FAILED)) {
             Long id = session(USER_ID, status).getId();
-            rawRepository.save(new SessionRawPayload(id, USER_ID, RAW, LocalDateTime.now()));
+            rawRepository.save(TestRawPayloads.of(id, USER_ID, RAW, LocalDateTime.now()));
 
             mockMvc.perform(input(id)).andExpect(status().isConflict());
 

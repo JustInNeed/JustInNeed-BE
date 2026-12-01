@@ -11,7 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.justinneed.auth.domain.Member;
 import com.justinneed.session.analysis.AiInternalToken;
-import com.justinneed.session.analysis.domain.SessionRawPayload;
+import com.justinneed.session.analysis.domain.TestRawPayloads;
 import com.justinneed.session.analysis.repository.SessionRawPayloadRepository;
 import com.justinneed.session.management.domain.BrowsingSession;
 import com.justinneed.session.management.domain.SessionStatus;
@@ -77,7 +77,7 @@ class SessionResultScenarioTest extends ScenarioTestSupport {
                         SessionStatus.ANALYZING,
                         List.of());
         rawPayloads.saveAndFlush(
-                new SessionRawPayload(
+                TestRawPayloads.of(
                         session.getId(),
                         me.getId(),
                         objectMapper.readValue(RAW, new TypeReference<Map<String, Object>>() {}),
