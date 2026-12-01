@@ -40,6 +40,7 @@ class CollectionRecoverySchedulerTest {
                                 Duration.ofMinutes(2),
                                 Duration.ofMinutes(30),
                                 Duration.ofMinutes(30),
-                                3));
+                                3,
+                                20_000_000L));
     }
 }

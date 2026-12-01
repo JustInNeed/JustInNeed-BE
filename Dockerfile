@@ -28,8 +28,11 @@ USER app
 ENV SPRING_PROFILES_ACTIVE=prod
 # 서버 시간대 KST (앱도 main 에서 Asia/Seoul 로 고정한다. 로그 시각까지 맞추려고 OS 도 같이 둔다)
 ENV TZ=Asia/Seoul
-# 힙을 고정하지 않으면 JVM 이 RAM 의 1/4 을 잡아 같은 VM 의 분석 서비스(Python)와 경합한다
-ENV JAVA_OPTS="-Xmx512m"
+# 힙을 고정하지 않으면 JVM 이 RAM 의 1/4 을 잡아 같은 VM 의 분석 서비스(Python)와 경합한다.
+# OOM 이 나면 멈춘 채 남지 않고 프로세스를 끝내 compose 의 restart 정책이 다시 띄우게 한다 (2026-12-01 장애: 힙이 차서 몇 시간 응답 없음).
+# 그때 힙 덤프를 컨테이너 안 /tmp 에 남긴다. 재시작해도 남고 다음 배포(컨테이너 재생성) 때 지워지므로 docker cp 로 꺼내 본다.
+# 같은 이름 파일이 있으면 덮어쓰지 않아 첫 덤프가 남는다
+ENV JAVA_OPTS="-Xmx640m -XX:+ExitOnOutOfMemoryError -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp/justinneed-be-oom.hprof"
 
 EXPOSE 8080
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]

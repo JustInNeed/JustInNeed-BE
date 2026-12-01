@@ -10,6 +10,18 @@ services:
     image: ${API_IMAGE:?API_IMAGE is required}
     container_name: justinneed-be
     restart: unless-stopped
+    # 응답이 없으면 docker ps 에 unhealthy 로 보인다 (이미지에 curl 이 없어 bash 로 확인).
+    # Docker 는 unhealthy 만으로 재시작하지 않는다 — 힙 부족은 JVM 옵션(ExitOnOutOfMemoryError)이 프로세스를 끝내 restart 로 살린다
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\r\n\r\n' >&3 && grep -q '\"status\":\"UP\"' <&3"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     # 운영 값(DB, JWT, OAuth 키, FE 도메인)은 서버에만 두고 레포에는 올리지 않는다
     env_file: /etc/justinneed/prod.env
     # 외부 노출은 Nginx(HTTPS) 가 담당하므로 127.0.0.1 에만 바인딩한다
