@@ -19,6 +19,9 @@ import java.util.Set;
  *
  * <p>로그 = 청크들을 n 순서로 이은 payload.records (seq 순). 합치기 전에 ChunkCompleteness 가 COMPLETE 여야 한다.
  *
+ * <p>로그 전체를 메모리에 올리는 기준 구현이다. 운영은 청크를 하나씩 읽는 StreamingChunkAssembler 를 쓰고, 둘의 결과가 같은지는
+ * StreamingChunkAssemblerTest 가 이 구현과 비교해 확인한다. 여기 규칙을 바꾸면 StreamingChunkAssembler 도 같이 바꾼다.
+ *
  * <p>JS 와 맞춘 것 - 기록에 없는 칸은 결과에도 없다 (JS 의 undefined 는 JSON 에서 빠진다). null 인 칸은 null 로 남긴다 - `a || b`
  * 는 a 가 비었을 때(null · 없음 · "" · false · 0) b - 정렬은 안정 정렬, 비교할 값이 숫자가 아니면 같다고 본다 (JS 의 NaN 비교) - 시각은
  * toISOString() 과 같은 꼴 (UTC, 밀리초 3자리, Z)
@@ -275,7 +278,7 @@ public final class ChunkAssembler {
     // ---- JS 와 맞추는 작은 도구들 ----
 
     // 기록에 있는 칸만 옮긴다 (없는 칸 = JS undefined = JSON 에서 빠짐)
-    private static void copy(Map<String, Object> from, Map<String, Object> to, String... keys) {
+    static void copy(Map<String, Object> from, Map<String, Object> to, String... keys) {
         for (String k : keys) {
             if (from.containsKey(k)) {
                 to.put(k, from.get(k));
@@ -283,11 +286,11 @@ public final class ChunkAssembler {
         }
     }
 
-    private static void putOrDrop(Map<String, Object> to, String k, Map<String, Object> from) {
+    static void putOrDrop(Map<String, Object> to, String k, Map<String, Object> from) {
         putOrDrop(to, k, from.containsKey(k), from.get(k));
     }
 
-    private static void putOrDrop(Map<String, Object> to, String k, boolean present, Object v) {
+    static void putOrDrop(Map<String, Object> to, String k, boolean present, Object v) {
         if (present) {
             to.put(k, v);
         } else {
@@ -296,11 +299,11 @@ public final class ChunkAssembler {
     }
 
     // JS `a || b`
-    private static Object or(Object a, Object b) {
+    static Object or(Object a, Object b) {
         return truthy(a) ? a : b;
     }
 
-    private static boolean truthy(Object v) {
+    static boolean truthy(Object v) {
         if (v == null || Boolean.FALSE.equals(v)) {
             return false;
         }
@@ -315,34 +318,35 @@ public final class ChunkAssembler {
     }
 
     // JS 객체 · Map 의 키. 숫자는 값으로 (1 과 1L 이 같은 키)
-    private static Object key(Object v) {
+    static Object key(Object v) {
         return v instanceof Number n ? (Object) n.doubleValue() : v;
     }
 
-    private static boolean same(Object a, Object b) {
+    static boolean same(Object a, Object b) {
         if (a instanceof Number x && b instanceof Number y) {
             return x.doubleValue() == y.doubleValue();
         }
         return a == null ? b == null : a.equals(b);
     }
 
-    private static double num(Object v) {
+    static double num(Object v) {
         return v instanceof Number n ? n.doubleValue() : Double.NaN;
     }
 
     // JS sort((a, b) => a[k] - b[k]) — 숫자가 아니면 NaN → 같다고 본다. List.sort 는 안정 정렬
     private static Comparator<Map<String, Object>> byNumber(String k) {
-        return (a, b) -> {
-            double x = num(a.get(k));
-            double y = num(b.get(k));
-            if (Double.isNaN(x) || Double.isNaN(y)) {
-                return 0;
-            }
-            return x < y ? -1 : x > y ? 1 : 0; // Double.compare 와 달리 -0 과 0 을 같게 (JS 뺄셈과 같다)
-        };
+        return (a, b) -> compareJs(num(a.get(k)), num(b.get(k)));
     }
 
-    private static String iso(Object ts) {
+    // JS 의 a - b 비교. NaN 이 끼면 같다고 본다. Double.compare 와 달리 -0 과 0 을 같게 (JS 뺄셈과 같다)
+    static int compareJs(double x, double y) {
+        if (Double.isNaN(x) || Double.isNaN(y)) {
+            return 0;
+        }
+        return x < y ? -1 : x > y ? 1 : 0;
+    }
+
+    static String iso(Object ts) {
         return ts instanceof Number n ? ISO.format(Instant.ofEpochMilli(n.longValue())) : null;
     }
 }

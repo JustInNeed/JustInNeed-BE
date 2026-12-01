@@ -17,9 +17,6 @@ public interface SessionRawChunkRepository extends JpaRepository<SessionRawChunk
 
     long countByUserIdAndCollectorSessionId(Long userId, String collectorSessionId);
 
-    List<SessionRawChunk> findByUserIdAndCollectorSessionIdOrderByNAsc(
-            Long userId, String collectorSessionId);
-
     // 청크 payload 의 JSON 글자 수 합 — 합치기 전에 DB 에서만 세어, 너무 큰 세션을 메모리에 올리지 않는다
     @Query(
             """
@@ -36,6 +33,33 @@ public interface SessionRawChunkRepository extends JpaRepository<SessionRawChunk
                     + " where chunk.userId = :userId and chunk.collectorSessionId = :collectorSessionId")
     List<Object[]> findHeads(
             @Param("userId") Long userId, @Param("collectorSessionId") String collectorSessionId);
+
+    // 청크 머리를 n 순서로 (payload 는 읽지 않는다). 합칠 때 이 번호로 청크를 하나씩 읽는다
+    @Query(
+            """
+            select new com.justinneed.session.chunk.repository.ChunkHead(
+                chunk.n, chunk.finalChunk, chunk.maxN, chunk.receivedAt)
+            from SessionRawChunk chunk
+            where chunk.userId = :userId and chunk.collectorSessionId = :collectorSessionId
+            order by chunk.n
+            """)
+    List<ChunkHead> findChunkHeads(
+            @Param("userId") Long userId, @Param("collectorSessionId") String collectorSessionId);
+
+    // 청크 하나의 payload JSON 글자. 엔티티로 읽지 않는다 (Map 변환 · 변경 감지 사본이 없게) — 합칠 때 청크를 하나씩 읽는다.
+    // 세션 청크 전부를 한 쿼리로 읽지 않는다: Postgres JDBC 는 결과 전체를 메모리에 받는다
+    @Query(
+            """
+            select cast(chunk.payload as String)
+            from SessionRawChunk chunk
+            where chunk.userId = :userId
+              and chunk.collectorSessionId = :collectorSessionId
+              and chunk.n = :n
+            """)
+    Optional<String> findPayloadJson(
+            @Param("userId") Long userId,
+            @Param("collectorSessionId") String collectorSessionId,
+            @Param("n") int n);
 
     @Modifying
     @Query(

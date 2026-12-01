@@ -66,12 +66,36 @@ dependencies {
 }
 
 tasks.named('test') {
-	useJUnitPlatform()
+	// @Tag("memory") 는 작은 힙에서 따로 돈다 (memoryTest)
+	useJUnitPlatform {
+		excludeTags 'memory'
+	}
 	// 운영과 같은 KST 기준으로 테스트 (CI 서버가 UTC 여도 동일하게)
 	jvmArgs '-Duser.timezone=Asia/Seoul'
 	// OpenApiSpecTest 가 레포 루트 openapi.json 을 읽는다. 파일만 바뀌어도 테스트가 다시 돌게 입력으로 등록한다
 	inputs.files('openapi.json').withPropertyName('openapiSpec')
 	inputs.property('updateOpenapi', System.getenv('UPDATE_OPENAPI') ?: '')
+}
+
+// 큰 세션 합치기가 작은 힙에서 끝나는지 (StreamingChunkMergeMemoryTest). 운영 힙보다 작게 둔다. check 에 포함
+def memoryTest = tasks.register('memoryTest', Test) {
+	description = 'Runs @Tag("memory") tests with a small heap.'
+	group = 'verification'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	useJUnitPlatform {
+		includeTags 'memory'
+	}
+	maxHeapSize = '256m'
+	jvmArgs '-Duser.timezone=Asia/Seoul'
+	testLogging {
+		showStandardStreams = true
+	}
+	shouldRunAfter tasks.named('test')
+}
+
+tasks.named('check') {
+	dependsOn memoryTest
 }
 
 // 로컬 실행(bootRun) 시 .env 파일을 읽어 환경변수로 주입한다.
