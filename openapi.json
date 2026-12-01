@@ -2679,7 +2679,7 @@
             "type" : "string"
           },
           "status" : {
-            "enum" : [ "COLLECTING", "READY", "ANALYZING", "COMPLETED", "FAILED" ],
+            "enum" : [ "COLLECTING", "READY", "ANALYZING", "COMPLETED", "FAILED", "MERGE_PENDING" ],
             "type" : "string"
           },
           "tags" : {
@@ -3296,7 +3296,7 @@
             "type" : "string"
           },
           "status" : {
-            "enum" : [ "COLLECTING", "READY", "ANALYZING", "COMPLETED", "FAILED" ],
+            "enum" : [ "COLLECTING", "READY", "ANALYZING", "COMPLETED", "FAILED", "MERGE_PENDING" ],
             "type" : "string"
           },
           "summary" : {
@@ -3344,7 +3344,7 @@
             "type" : "string"
           },
           "status" : {
-            "enum" : [ "COLLECTING", "READY", "ANALYZING", "COMPLETED", "FAILED" ],
+            "enum" : [ "COLLECTING", "READY", "ANALYZING", "COMPLETED", "FAILED", "MERGE_PENDING" ],
             "type" : "string"
           },
           "tags" : {
@@ -3563,7 +3563,7 @@
             "type" : "string"
           },
           "status" : {
-            "enum" : [ "COLLECTING", "READY", "ANALYZING", "COMPLETED", "FAILED" ],
+            "enum" : [ "COLLECTING", "READY", "ANALYZING", "COMPLETED", "FAILED", "MERGE_PENDING" ],
             "type" : "string"
           },
           "tags" : {

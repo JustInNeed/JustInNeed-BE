@@ -20,6 +20,16 @@ public interface SessionRawChunkRepository extends JpaRepository<SessionRawChunk
     List<SessionRawChunk> findByUserIdAndCollectorSessionIdOrderByNAsc(
             Long userId, String collectorSessionId);
 
+    // 청크 payload 의 JSON 글자 수 합 — 합치기 전에 DB 에서만 세어, 너무 큰 세션을 메모리에 올리지 않는다
+    @Query(
+            """
+            select coalesce(sum(length(cast(chunk.payload as String))), 0)
+            from SessionRawChunk chunk
+            where chunk.userId = :userId and chunk.collectorSessionId = :collectorSessionId
+            """)
+    long sumPayloadChars(
+            @Param("userId") Long userId, @Param("collectorSessionId") String collectorSessionId);
+
     // 번호 · final · maxN 만 (payload 는 읽지 않는다) — 다 왔는지 먼저 가볍게 본다
     @Query(
             "select chunk.n, chunk.finalChunk, chunk.maxN from SessionRawChunk chunk"

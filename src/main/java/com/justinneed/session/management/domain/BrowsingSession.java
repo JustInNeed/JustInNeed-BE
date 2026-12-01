@@ -132,6 +132,11 @@ public class BrowsingSession extends BaseEntity {
         this.status = SessionStatus.COMPLETED;
     }
 
+    // 청크가 너무 커서 지금은 합치지 않고 보류한다 (처리 대기). 청크는 남기고, 정리 스케줄러도 다시 잡지 않는다
+    public void holdMerge() {
+        this.status = SessionStatus.MERGE_PENDING;
+    }
+
     // 상태만 바꾼다. 서비스에서는 실패 시각 · 보관 기한도 남도록 AnalysisFailures 를 거친다
     public void failAnalysis() {
         this.status = SessionStatus.FAILED;

@@ -47,8 +47,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  * 확장은 크롬 밖 30분이면 스스로 정지하므로 살아 있는 세션이 1시간 동안 조용할 일은 없다. final 이 안 온 것 = 브라우저를 끄거나 덮은 경우. 끝난 뒤 늦게 온
  * 청크는 받아만 두고(SessionChunkService) 다시 합치지 않는다. 합친 뒤 저장 전에 수집 제외 URL 의 페이지를 뺀다 (ExcludedPageFilter).
  * 확장이 거르지 못한 것까지 AI 로 가지 않게. 합칠 때 stop 기록이 없으면 끝 시각 = 마지막 기록 시각, 종료 사유 = timeout 으로 채운다. 시작 기록이
- * 없으면(1번 청크 유실) 시작 시각 = 세션 행 값. 합치기가 예외로 실패하면 롤백해 청크를 남기고 횟수를 센다. 정해진 횟수가 차면 FAILED. 세션 행을 잠그고
- * COLLECTING 인지 다시 보므로 청크 수신과 정리 스케줄러가 겹쳐도 한 번만 합친다.
+ * 없으면(1번 청크 유실) 시작 시각 = 세션 행 값. 합치기가 예외로 실패하면 롤백해 청크를 남기고 횟수를 센다. 정해진 횟수가 차면 FAILED. 청크 payload 의
+ * JSON 글자 수 합이 merge-max-chars 를 넘으면 메모리에 올리지 않고 바로 FAILED (청크는 남긴다). 힙 부족(OutOfMemoryError)은 예외
+ * 횟수에 잡히지 않아, 큰 세션 하나를 정리 스케줄러가 계속 다시 합치려다 서버 전체가 멈췄다 (2026-12-01). 세션 행을 잠그고 COLLECTING 인지 다시 보므로
+ * 청크 수신과 정리 스케줄러가 겹쳐도 한 번만 합친다.
  */
 @Service
 public class ChunkSessionService {
@@ -121,6 +123,9 @@ public class ChunkSessionService {
         if (!allArrived(chunkRepository.findHeads(userId, collectorSessionId))) {
             return null;
         }
+        if (holdIfTooLarge(session)) {
+            return SessionStatus.MERGE_PENDING;
+        }
         var chunks =
                 chunkRepository.findByUserIdAndCollectorSessionIdOrderByNAsc(
                         userId, collectorSessionId);
@@ -149,6 +154,9 @@ public class ChunkSessionService {
         LocalDateTime lastActivity = last != null ? last : session.getStartedAt();
         if (lastActivity.plus(settings.autoEndAfter()).isAfter(now)) {
             return null;
+        }
+        if (holdIfTooLarge(session)) {
+            return SessionStatus.MERGE_PENDING;
         }
         var chunks =
                 chunkRepository.findByUserIdAndCollectorSessionIdOrderByNAsc(
@@ -179,6 +187,24 @@ public class ChunkSessionService {
         }
         finish(session, chunks);
         return SessionStatus.READY;
+    }
+
+    // 청크 전체가 상한보다 크면 합치지 않고 처리 대기로 보류한다. 청크는 그대로 남긴다 (보관 기한 정리 대상이 아님)
+    private boolean holdIfTooLarge(BrowsingSession session) {
+        long chars =
+                chunkRepository.sumPayloadChars(
+                        session.getUserId(), session.getCollectorSessionId());
+        if (chars <= settings.mergeMaxChars()) {
+            return false;
+        }
+        log.warn(
+                "[chunk] 세션 {} (수집기 {}) 청크 합이 {}자로 상한 {}자를 넘어 합치지 않고 처리 대기(MERGE_PENDING)로 보류",
+                session.getId(),
+                session.getCollectorSessionId(),
+                chars,
+                settings.mergeMaxChars());
+        session.holdMerge();
+        return true;
     }
 
     private BrowsingSession lockCollecting(Long sessionId) {
