@@ -32,4 +32,9 @@ public interface CommunityFollowRepository extends Repository<CommunityFollow, L
             "select f.targetId from CommunityFollow f where f.actorId = :actorId and f.targetId in :targetIds")
     List<Long> findFollowedTargets(
             @Param("actorId") Long actorId, @Param("targetIds") Collection<Long> targetIds);
+
+    // 회원 탈퇴 때 그 회원의 행을 한 번에 지운다
+    @Modifying
+    @Query("delete from CommunityFollow f where f.actorId = :memberId or f.targetId = :memberId")
+    int deleteAllOfMember(@Param("memberId") Long memberId);
 }

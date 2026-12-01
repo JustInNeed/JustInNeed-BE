@@ -27,7 +27,7 @@ public interface MindmapLikeRepository extends Repository<MindmapLike, Long> {
     @Query("delete from MindmapLike l where l.actorId = :actorId and l.sessionId = :sessionId")
     int deletePair(@Param("actorId") Long actorId, @Param("sessionId") Long sessionId);
 
-    // 탈퇴 회원의 행은 남기고 숫자에서만 뺀다
+    // 탈퇴 때 지우지만, 그 전에 탈퇴해 남은 행이 있어 숫자에서도 뺀다
     @Query(
             """
             select l.sessionId as sessionId, count(l) as total from MindmapLike l where l.sessionId in :sessionIds
@@ -40,4 +40,11 @@ public interface MindmapLikeRepository extends Repository<MindmapLike, Long> {
             "select l.sessionId from MindmapLike l where l.actorId = :actorId and l.sessionId in :sessionIds")
     List<Long> findLikedSessions(
             @Param("actorId") Long actorId, @Param("sessionIds") Collection<Long> sessionIds);
+
+    // 회원 탈퇴 때 그 회원의 행을 한 번에 지운다
+    @Modifying
+    @Query(
+            "delete from MindmapLike l where l.actorId = :memberId"
+                    + " or l.sessionId in (select s.id from BrowsingSession s where s.userId = :memberId)")
+    int deleteAllOfMember(@Param("memberId") Long memberId);
 }

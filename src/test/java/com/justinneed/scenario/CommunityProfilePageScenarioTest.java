@@ -645,7 +645,7 @@ class CommunityProfilePageScenarioTest extends ScenarioTestSupport {
     }
 
     @Test
-    @DisplayName("소개 수정: 앞뒤 공백은 지우고 120자까지 저장한다. 빼먹으면 400, 탈퇴하면 소개도 지운다")
+    @DisplayName("소개 수정: 앞뒤 공백은 지우고 120자까지 저장한다. 빼먹으면 400, 탈퇴하면 프로필 행째 지운다")
     void bioRules() throws Exception {
         String bio = "가".repeat(120);
 
@@ -669,7 +669,12 @@ class CommunityProfilePageScenarioTest extends ScenarioTestSupport {
                                 .with(json(Map.of("confirmText", "WITHDRAW"))))
                 .andExpect(okEnvelope());
 
-        assertThat(communityProfiles.findById(wanderer.id()).orElseThrow().getBio()).isNull();
+        assertThat(
+                        jdbc.queryForObject(
+                                "select count(*) from community_profiles where user_id = ?",
+                                Long.class,
+                                wanderer.id()))
+                .isZero();
     }
 
     @Test

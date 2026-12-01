@@ -28,4 +28,9 @@ public interface CommunityHashtagRepository extends JpaRepository<CommunityHasht
             @Param("ownerId") Long ownerId,
             @Param("name") String name,
             @Param("normalizedName") String normalizedName);
+
+    // 회원 탈퇴 때 그 회원의 행을 한 번에 지운다
+    @Modifying
+    @Query("delete from CommunityHashtag h where h.ownerId = :memberId")
+    int deleteAllOfMember(@Param("memberId") Long memberId);
 }

@@ -11,7 +11,6 @@ import com.justinneed.auth.domain.SocialProvider;
 import com.justinneed.auth.repository.MemberRepository;
 import com.justinneed.auth.service.AuthTokenService;
 import com.justinneed.community.card.CommunityCardSync;
-import com.justinneed.community.repository.CommunityProfileRepository;
 import com.justinneed.global.exception.CustomException;
 import com.justinneed.global.exception.ErrorCode;
 import com.justinneed.settings.account.dto.request.AccountWithdrawRequest;
@@ -29,6 +28,8 @@ class AccountSettingsServiceTest {
 
     @Mock private AuthTokenService authTokenService;
 
+    @Mock private WithdrawnMemberData memberData;
+
     private AccountSettingsService service;
     private Member member;
 
@@ -39,7 +40,7 @@ class AccountSettingsServiceTest {
                         memberRepository,
                         authTokenService,
                         mock(CommunityCardSync.class),
-                        mock(CommunityProfileRepository.class));
+                        memberData);
         member = new Member(SocialProvider.KAKAO, "provider-id", "before", "user@example.com");
     }
 
@@ -58,6 +59,7 @@ class AccountSettingsServiceTest {
         assertThat(response.withdrawn()).isTrue();
         assertThat(response.extensionLogin()).isFalse();
         verify(authTokenService).revokeAll(1L, "access-token");
+        verify(memberData).erase(1L);
     }
 
     @Test

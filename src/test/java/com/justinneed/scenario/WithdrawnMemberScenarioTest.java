@@ -17,8 +17,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.justinneed.auth.domain.Member;
 import com.justinneed.auth.jwt.JwtTokenProvider;
+import com.justinneed.community.domain.CommunityProfile;
+import com.justinneed.session.management.domain.BrowsingSession;
 import com.justinneed.session.management.domain.Source;
+import com.justinneed.session.taggroup.domain.TagGroup;
 import com.justinneed.session.taggroup.repository.TagGroupRepository;
+import com.justinneed.settings.collection.domain.ExcludedUrl;
+import com.justinneed.settings.collection.repository.ExcludedUrlRepository;
+import com.justinneed.settings.extension.domain.ExtensionSetting;
+import com.justinneed.settings.extension.repository.ExtensionSettingRepository;
+import com.justinneed.settings.integration.domain.ExternalIntegration;
+import com.justinneed.settings.integration.domain.IntegrationProvider;
+import com.justinneed.settings.integration.repository.ExternalIntegrationRepository;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * 탈퇴한 회원: 본인 토큰은 기기와 상관없이 401 이고, 다른 사람 화면에서는 없는 회원으로 보인다. 다른 기기 토큰이나 서버 재시작 등으로 무효화 목록에 없는 토큰도 인증
@@ -41,6 +53,10 @@ class WithdrawnMemberScenarioTest extends ScenarioTestSupport {
     private static final String PRAGUE_EU = "https://www.prague.eu/en";
 
     @Autowired private TagGroupRepository tagGroups;
+    @Autowired private ExcludedUrlRepository excludedUrls;
+    @Autowired private ExtensionSettingRepository extensionSettings;
+    @Autowired private ExternalIntegrationRepository integrations;
+    @Autowired private JdbcTemplate jdbc;
 
     @Value("${app.jwt.secret}")
     private String jwtSecret;
@@ -294,5 +310,137 @@ class WithdrawnMemberScenarioTest extends ScenarioTestSupport {
                 .andExpect(jsonPath("$.data.sourceAvailable").value(false))
                 .andExpect(jsonPath("$.data.mindmap").value(nullValue()))
                 .andExpect(jsonPath("$.data.highlightedNodeIds", hasSize(0)));
+    }
+
+    @Test
+    @DisplayName(
+            "탈퇴하면 수집 제외 URL · 확장 설정 · 외부 연동 · 태그 그룹 · 해시태그 · 북마크 · 팔로우 · 좋아요 · 프로필 행이 지워지고 다른 회원 데이터는 남는다")
+    void withdrawalErasesMemberData() throws Exception {
+        BrowsingSession mine =
+                session(
+                        me,
+                        "프라하 산책",
+                        "2026-04-27T10:00:00",
+                        "2026-04-27T11:00:00",
+                        5,
+                        false,
+                        true,
+                        List.of("프라하"),
+                        List.of(new Source("프라하 성", PRAGUE_CASTLE, "성 관람 안내.")),
+                        "# 프라하");
+        BrowsingSession theirs =
+                sessions.findAll().stream()
+                        .filter(s -> s.getUserId().equals(foodtrip.getId()))
+                        .findFirst()
+                        .orElseThrow();
+        for (Member member : List.of(me, foodtrip)) {
+            if (communityProfiles.findById(member.getId()).isEmpty()) {
+                communityProfiles.saveAndFlush(new CommunityProfile(member.getId()));
+            }
+        }
+        excludedUrls.saveAndFlush(new ExcludedUrl(me.getId(), PRAGUE_EU, "www.prague.eu", false));
+        extensionSettings.saveAndFlush(new ExtensionSetting(me.getId()));
+        integrations.saveAndFlush(
+                new ExternalIntegration(
+                        me.getId(),
+                        IntegrationProvider.NOTION,
+                        "me@example.com",
+                        LocalDateTime.now()));
+        tagGroups.saveAndFlush(new TagGroup(me.getId(), List.of("프라하"), 0));
+        saveBundle(foodtrip, "파리");
+        // 내가 한 것과 받은 것 모두
+        mvc.perform(
+                        patch("/community/profiles/{id}/follow", foodtrip.getId())
+                                .with(as(me))
+                                .with(json(Map.of("following", true))))
+                .andExpect(okEnvelope());
+        mvc.perform(
+                        patch("/community/profiles/{id}/follow", me.getId())
+                                .with(as(foodtrip))
+                                .with(json(Map.of("following", true))))
+                .andExpect(okEnvelope());
+        mvc.perform(
+                        patch("/community/profiles/{id}/like", foodtrip.getId())
+                                .with(as(me))
+                                .with(json(Map.of("liked", true))))
+                .andExpect(okEnvelope());
+        mvc.perform(
+                        patch("/community/profiles/{id}/like", me.getId())
+                                .with(as(foodtrip))
+                                .with(json(Map.of("liked", true))))
+                .andExpect(okEnvelope());
+        mvc.perform(
+                        patch("/community/mindmaps/{id}/like", theirs.getId())
+                                .with(as(me))
+                                .with(json(Map.of("liked", true))))
+                .andExpect(okEnvelope());
+        mvc.perform(
+                        patch("/community/mindmaps/{id}/like", mine.getId())
+                                .with(as(foodtrip))
+                                .with(json(Map.of("liked", true))))
+                .andExpect(okEnvelope());
+        Long id = me.getId();
+        assertThat(rowsOf(id))
+                .allSatisfy((table, count) -> assertThat(count).as(table).isPositive());
+
+        withdraw(me);
+
+        assertThat(rowsOf(id)).allSatisfy((table, count) -> assertThat(count).as(table).isZero());
+        // 다른 회원의 해시태그 · 프로필 · 세션은 그대로
+        assertThat(
+                        count(
+                                "select count(*) from community_hashtags where owner_id = ?",
+                                foodtrip.getId()))
+                .isPositive();
+        assertThat(communityProfiles.findById(foodtrip.getId())).isPresent();
+        assertThat(sessions.findById(mine.getId())).isPresent();
+    }
+
+    private Map<String, Long> rowsOf(Long id) {
+        var rows = new java.util.LinkedHashMap<String, Long>();
+        rows.put(
+                "excluded_urls",
+                count("select count(*) from excluded_urls where member_id = ?", id));
+        rows.put(
+                "extension_settings",
+                count("select count(*) from extension_settings where member_id = ?", id));
+        rows.put(
+                "external_integrations",
+                count("select count(*) from external_integrations where member_id = ?", id));
+        rows.put("tag_groups", count("select count(*) from tag_groups where user_id = ?", id));
+        rows.put(
+                "community_hashtags",
+                count("select count(*) from community_hashtags where owner_id = ?", id));
+        rows.put(
+                "community_bookmarks",
+                count("select count(*) from community_bookmarks where user_id = ?", id));
+        rows.put(
+                "community_follows (actor)",
+                count("select count(*) from community_follows where actor_id = ?", id));
+        rows.put(
+                "community_follows (target)",
+                count("select count(*) from community_follows where target_id = ?", id));
+        rows.put(
+                "community_profile_likes (actor)",
+                count("select count(*) from community_profile_likes where actor_id = ?", id));
+        rows.put(
+                "community_profile_likes (profile)",
+                count("select count(*) from community_profile_likes where profile_id = ?", id));
+        rows.put(
+                "community_mindmap_likes (actor)",
+                count("select count(*) from community_mindmap_likes where actor_id = ?", id));
+        rows.put(
+                "community_mindmap_likes (my sessions)",
+                count(
+                        "select count(*) from community_mindmap_likes l join sessions s on s.id = l.session_id where s.user_id = ?",
+                        id));
+        rows.put(
+                "community_profiles",
+                count("select count(*) from community_profiles where user_id = ?", id));
+        return rows;
+    }
+
+    private long count(String sql, Long id) {
+        return jdbc.queryForObject(sql, Long.class, id);
     }
 }
