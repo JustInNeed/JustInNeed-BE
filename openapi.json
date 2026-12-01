@@ -60,7 +60,7 @@
             "type" : "integer"
           },
           "session" : {
-            "additionalProperties" : { },
+            "description" : "합친 세션 원본 (stepC json)",
             "type" : "object"
           },
           "sessionId" : {

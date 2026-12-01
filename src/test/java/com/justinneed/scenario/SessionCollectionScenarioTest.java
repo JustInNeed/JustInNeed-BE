@@ -17,7 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.justinneed.auth.domain.Member;
 import com.justinneed.session.analysis.AiInternalToken;
 import com.justinneed.session.analysis.client.AiAnalysisClient;
-import com.justinneed.session.analysis.domain.SessionRawPayload;
+import com.justinneed.session.analysis.domain.TestRawPayloads;
 import com.justinneed.session.analysis.dto.AiAnalyzeRequest;
 import com.justinneed.session.analysis.repository.SessionRawPayloadRepository;
 import com.justinneed.session.analysis.service.RawPayloadCleanupScheduler;
@@ -193,8 +193,7 @@ class SessionCollectionScenarioTest extends ScenarioTestSupport {
     }
 
     private JsonNode storedBundle() {
-        return objectMapper.valueToTree(
-                rawPayloads.findById(sessionId()).orElseThrow().getPayload());
+        return objectMapper.readTree(rawPayloads.findPayloadJson(sessionId()).orElseThrow());
     }
 
     private JsonNode tricky() throws Exception {
@@ -265,7 +264,7 @@ class SessionCollectionScenarioTest extends ScenarioTestSupport {
         BrowsingSession session = row();
         assertThat(session.getStatus()).isEqualTo(SessionStatus.COMPLETED);
         assertThat(session.getTitle()).isEqualTo("분석한 제목");
-        assertThat(rawPayloads.findById(session.getId()).orElseThrow().getExpiresAt()).isNotNull();
+        assertThat(rawPayloads.findExpiresAt(session.getId()).orElse(null)).isNotNull();
         assertThat(storedChunks()).isEqualTo(2);
 
         LocalDateTime lastChunk =
@@ -468,7 +467,7 @@ class SessionCollectionScenarioTest extends ScenarioTestSupport {
         session.markReady();
         Long id = sessions.saveAndFlush(session).getId();
         rawPayloads.save(
-                new SessionRawPayload(
+                TestRawPayloads.of(
                         id, me.getId(), Map.of("kind", "rbc-session"), LocalDateTime.now()));
 
         recovery.run(LocalDateTime.now());
@@ -495,7 +494,7 @@ class SessionCollectionScenarioTest extends ScenarioTestSupport {
         verify(aiClient, times(3)).requestAnalysis(any());
         assertThat(row().getStatus()).isEqualTo(SessionStatus.FAILED);
         assertThat(collection().getFailedAt()).isNotNull();
-        assertThat(rawPayloads.findById(sessionId()).orElseThrow().getExpiresAt()).isNotNull();
+        assertThat(rawPayloads.findExpiresAt(sessionId()).orElse(null)).isNotNull();
     }
 
     @Test
@@ -535,13 +534,13 @@ class SessionCollectionScenarioTest extends ScenarioTestSupport {
     void reanalysisKeepsChunks() throws Exception {
         collectAll();
         failure(sessionId()).andExpect(okEnvelope());
-        assertThat(rawPayloads.findById(sessionId()).orElseThrow().getExpiresAt()).isNotNull();
+        assertThat(rawPayloads.findExpiresAt(sessionId()).orElse(null)).isNotNull();
 
         mvc.perform(post("/sessions/{id}/reanalyze", sessionId()).with(as(me)))
                 .andExpect(okEnvelope());
         verify(aiClient, timeout(5000).times(2)).requestAnalysis(any());
         awaitStatus(SessionStatus.ANALYZING);
-        assertThat(rawPayloads.findById(sessionId()).orElseThrow().getExpiresAt()).isNull();
+        assertThat(rawPayloads.findExpiresAt(sessionId()).orElse(null)).isNull();
 
         result(sessionId()).andExpect(okEnvelope());
 

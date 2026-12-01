@@ -1,5 +1,6 @@
 package com.justinneed.session.analysis.service;
 
+import com.justinneed.session.analysis.domain.SessionRawPayload;
 import com.justinneed.session.analysis.repository.SessionRawPayloadRepository;
 import com.justinneed.session.collection.repository.SessionCollectionRepository;
 import com.justinneed.session.management.domain.BrowsingSession;
@@ -27,8 +28,8 @@ public class AnalysisFailures {
         LocalDateTime failedAt = LocalDateTime.now();
         session.failAnalysis();
         collectionRepository.getOrCreate(session.getId()).markFailed(failedAt);
-        rawPayloadRepository
-                .findById(session.getId())
-                .ifPresent(rawPayload -> rawPayload.markFailed(failedAt));
+        // 원본 행은 읽지 않고 만료 시각만 바꾼다 (원본이 없으면 0행)
+        rawPayloadRepository.updateExpiresAt(
+                session.getId(), SessionRawPayload.expiryFrom(failedAt));
     }
 }

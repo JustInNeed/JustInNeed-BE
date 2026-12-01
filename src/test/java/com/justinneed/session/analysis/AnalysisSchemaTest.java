@@ -8,6 +8,7 @@ import com.justinneed.session.analysis.domain.AiClusterModel;
 import com.justinneed.session.analysis.domain.ClusterModelScope;
 import com.justinneed.session.analysis.domain.SessionRawPayload;
 import com.justinneed.session.analysis.domain.SessionResult;
+import com.justinneed.session.analysis.domain.TestRawPayloads;
 import com.justinneed.session.analysis.repository.AiClusterModelRepository;
 import com.justinneed.session.analysis.repository.SessionRawPayloadRepository;
 import com.justinneed.session.analysis.repository.SessionResultRepository;
@@ -30,6 +31,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -222,18 +224,24 @@ class AnalysisSchemaTest {
                         Map.of("sessionId", "abc"),
                         "pages",
                         List.of(Map.of("timeline", List.of(Map.of("type", "tick", "t", 150)))));
-        SessionRawPayload expired = new SessionRawPayload(20L, USER_ID, payload, NOW.minusDays(30));
+        SessionRawPayload expired = TestRawPayloads.of(20L, USER_ID, payload, NOW.minusDays(30));
         expired.markAnalyzed(NOW.minusDays(22));
-        SessionRawPayload kept = new SessionRawPayload(21L, USER_ID, payload, NOW.minusDays(5));
+        SessionRawPayload kept = TestRawPayloads.of(21L, USER_ID, payload, NOW.minusDays(5));
         kept.markAnalyzed(NOW.minusDays(5));
         SessionRawPayload notAnalyzed =
-                new SessionRawPayload(22L, USER_ID, payload, NOW.minusDays(40));
+                TestRawPayloads.of(22L, USER_ID, payload, NOW.minusDays(40));
         rawRepository.saveAll(List.of(expired, kept, notAnalyzed));
         flushAndClear();
 
-        assertThat(rawRepository.findById(21L).orElseThrow().getExpiresAt())
-                .isEqualTo(NOW.plusDays(16));
-        assertThat(rawRepository.findById(21L).orElseThrow().getPayload()).isEqualTo(payload);
+        assertThat(rawRepository.findExpiresAt(21L).orElse(null)).isEqualTo(NOW.plusDays(16));
+        // JSON 문자열로 저장해도 왕복하면 같은 객체다 (H2 JSON 칸에서 문자열이 따옴표로 한 번 더 감싸지지 않는다)
+        assertThat(
+                        JsonMapper.builder()
+                                .build()
+                                .readValue(
+                                        rawRepository.findPayloadJson(21L).orElseThrow(),
+                                        Map.class))
+                .isEqualTo(payload);
 
         int deleted = rawRepository.deleteExpired(NOW);
 
@@ -247,10 +255,10 @@ class AnalysisSchemaTest {
     void 정리_스케줄러는_보관_기한이_지난_원본만_지운다() {
         Map<String, Object> payload = Map.of("kind", "rbc-session");
         SessionRawPayload expired =
-                new SessionRawPayload(30L, USER_ID, payload, LocalDateTime.now().minusDays(40));
+                TestRawPayloads.of(30L, USER_ID, payload, LocalDateTime.now().minusDays(40));
         expired.markAnalyzed(LocalDateTime.now().minusDays(22));
         SessionRawPayload kept =
-                new SessionRawPayload(31L, USER_ID, payload, LocalDateTime.now().minusDays(3));
+                TestRawPayloads.of(31L, USER_ID, payload, LocalDateTime.now().minusDays(3));
         kept.markAnalyzed(LocalDateTime.now().minusDays(3));
         rawRepository.saveAll(List.of(expired, kept));
         flushAndClear();
@@ -265,7 +273,7 @@ class AnalysisSchemaTest {
     @Test
     void 실패하면_원본은_실패_후_21일_뒤_만료되고_재분석하면_만료를_해제한다() {
         SessionRawPayload raw =
-                new SessionRawPayload(40L, USER_ID, Map.of("kind", "rbc-session"), NOW);
+                TestRawPayloads.of(40L, USER_ID, Map.of("kind", "rbc-session"), NOW);
 
         raw.markFailed(NOW);
         assertThat(raw.getExpiresAt()).isEqualTo(NOW.plusDays(21));
@@ -314,15 +322,14 @@ class AnalysisSchemaTest {
         BrowsingSession session =
                 sessionRepository.save(new BrowsingSession(USER_ID, "세션", NOW, "fail"));
         rawRepository.save(
-                new SessionRawPayload(
-                        session.getId(), USER_ID, Map.of("kind", "rbc-session"), NOW));
+                TestRawPayloads.of(session.getId(), USER_ID, Map.of("kind", "rbc-session"), NOW));
 
         failures.fail(session);
         flushAndClear();
 
         SessionCollection collection = collectionRepository.findById(session.getId()).orElseThrow();
         assertThat(collection.getFailedAt()).isNotNull();
-        assertThat(rawRepository.findById(session.getId()).orElseThrow().getExpiresAt())
+        assertThat(rawRepository.findExpiresAt(session.getId()).orElse(null))
                 .isEqualTo(collection.getFailedAt().plusDays(21));
     }
 

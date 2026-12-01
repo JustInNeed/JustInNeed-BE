@@ -8,6 +8,7 @@ import com.justinneed.global.exception.ErrorCode;
 import com.justinneed.session.analysis.EssayMarkdownConverter;
 import com.justinneed.session.analysis.RawLinkVisits;
 import com.justinneed.session.analysis.RawLinkVisits.LinkVisit;
+import com.justinneed.session.analysis.RawPayloadSkeleton;
 import com.justinneed.session.analysis.SessionHashtagSelector;
 import com.justinneed.session.analysis.category.SiteCategory;
 import com.justinneed.session.analysis.domain.AiClusterModel;
@@ -113,13 +114,14 @@ public class AnalysisResultService {
             failures.fail(session);
             throw new CustomException(ErrorCode.ANALYSIS_LLM_FAILED);
         }
-        SessionRawPayload rawPayload = rawPayloadRepository.findById(sessionId).orElse(null);
+        String rawPayload = rawPayloadRepository.findPayloadJson(sessionId).orElse(null);
         if (rawPayload == null) {
             failures.fail(session);
             throw new CustomException(ErrorCode.RAW_PAYLOAD_NOT_FOUND);
         }
 
-        RawLinkVisits linkVisits = RawLinkVisits.from(rawPayload.getPayload());
+        // 링크 · 제목 · 방문 시각만 필요해 timeline · paragraphs 는 읽지 않는다
+        RawLinkVisits linkVisits = RawLinkVisits.from(RawPayloadSkeleton.read(rawPayload));
         AiEssay essay = objectMapper.convertValue(result.essay(), AiEssay.class);
         AiMindmap mindmap = objectMapper.convertValue(result.mindmap(), AiMindmap.class);
 
@@ -131,7 +133,8 @@ public class AnalysisResultService {
                 SessionHashtagSelector.select(mindmap),
                 toSources(listOrEmpty(result.selected()), linkVisits),
                 linkVisits.linkCount());
-        rawPayload.markAnalyzed(LocalDateTime.now());
+        rawPayloadRepository.updateExpiresAt(
+                sessionId, SessionRawPayload.expiryFrom(LocalDateTime.now()));
         cards.sync(session);
     }
 

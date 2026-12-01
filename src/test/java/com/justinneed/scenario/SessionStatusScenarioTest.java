@@ -13,7 +13,7 @@ import com.justinneed.auth.domain.Member;
 import com.justinneed.community.domain.CommunityProfile;
 import com.justinneed.session.analysis.AiInternalToken;
 import com.justinneed.session.analysis.domain.ClusterModelScope;
-import com.justinneed.session.analysis.domain.SessionRawPayload;
+import com.justinneed.session.analysis.domain.TestRawPayloads;
 import com.justinneed.session.analysis.repository.AiClusterModelRepository;
 import com.justinneed.session.analysis.repository.SessionRawPayloadRepository;
 import com.justinneed.session.analysis.repository.SessionResultRepository;
@@ -279,7 +279,7 @@ class SessionStatusScenarioTest extends ScenarioTestSupport {
         assertThat(stored.getSummary()).isNull();
         assertThat(results.findById(session.getId())).isEmpty();
         assertThat(models.findByScopeAndUserId(ClusterModelScope.USER, me.getId())).isEmpty();
-        assertThat(rawPayloads.findById(session.getId()).orElseThrow().getExpiresAt()).isNull();
+        assertThat(rawPayloads.findExpiresAt(session.getId()).orElse(null)).isNull();
     }
 
     @Test
@@ -308,7 +308,7 @@ class SessionStatusScenarioTest extends ScenarioTestSupport {
                         SessionStatus.ANALYZING,
                         List.of());
         rawPayloads.saveAndFlush(
-                new SessionRawPayload(
+                TestRawPayloads.of(
                         session.getId(),
                         me.getId(),
                         Map.of("pages", List.of()),

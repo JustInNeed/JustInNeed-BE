@@ -7,7 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.justinneed.auth.domain.Member;
 import com.justinneed.session.analysis.AiInternalToken;
-import com.justinneed.session.analysis.domain.SessionRawPayload;
+import com.justinneed.session.analysis.domain.TestRawPayloads;
 import com.justinneed.session.analysis.repository.SessionRawPayloadRepository;
 import com.justinneed.session.management.domain.BrowsingSession;
 import com.justinneed.session.management.domain.SessionStatus;
@@ -330,7 +330,7 @@ class SessionLockScenarioTest extends ScenarioTestSupport {
                                 List.of())
                         .getId();
         rawPayloads.save(
-                new SessionRawPayload(
+                TestRawPayloads.of(
                         id, owner.getId(), Map.of("pages", List.of()), LocalDateTime.now()));
         return id;
     }

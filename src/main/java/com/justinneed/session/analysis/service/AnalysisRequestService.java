@@ -6,8 +6,8 @@ import com.justinneed.community.card.CommunityCardSync;
 import com.justinneed.global.exception.CustomException;
 import com.justinneed.global.exception.ErrorCode;
 import com.justinneed.session.analysis.RawLinkVisits;
+import com.justinneed.session.analysis.RawPayloadSkeleton;
 import com.justinneed.session.analysis.client.AiAnalysisClient;
-import com.justinneed.session.analysis.domain.SessionRawPayload;
 import com.justinneed.session.analysis.dto.AiAnalyzeRequest;
 import com.justinneed.session.analysis.repository.SessionRawPayloadRepository;
 import com.justinneed.session.collection.domain.SessionCollection;
@@ -110,11 +110,11 @@ public class AnalysisRequestService {
         if (session.getStatus() != SessionStatus.FAILED) {
             throw new CustomException(ErrorCode.SESSION_NOT_FAILED);
         }
-        SessionRawPayload rawPayload =
-                rawPayloadRepository
-                        .findById(sessionId)
-                        .orElseThrow(() -> new CustomException(ErrorCode.RAW_PAYLOAD_NOT_FOUND));
-        rawPayload.clearExpiry();
+        if (!rawPayloadRepository.existsById(sessionId)) {
+            throw new CustomException(ErrorCode.RAW_PAYLOAD_NOT_FOUND);
+        }
+        // 다시 끝날 때까지 삭제 대상에서 뺀다 (원본 행은 읽지 않는다)
+        rawPayloadRepository.updateExpiresAt(sessionId, null);
         collectionRepository.getOrCreate(sessionId).resetForReanalysis();
         session.markReady();
         cards.sync(session);
@@ -235,7 +235,7 @@ public class AnalysisRequestService {
             failures.fail(session);
             return null;
         }
-        SessionRawPayload rawPayload = rawPayloadRepository.findById(sessionId).orElse(null);
+        String rawPayload = rawPayloadRepository.findPayloadJson(sessionId).orElse(null);
         if (rawPayload == null) {
             log.warn("[ai analysis] session {} 원본이 없어 FAILED", sessionId);
             failures.fail(session);
@@ -243,7 +243,9 @@ public class AnalysisRequestService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        session.startAnalysis(RawLinkVisits.sessionEndedAt(rawPayload.getPayload()).orElse(now));
+        // 끝 시각만 필요해 timeline · paragraphs 는 읽지 않는다
+        session.startAnalysis(
+                RawLinkVisits.sessionEndedAt(RawPayloadSkeleton.read(rawPayload)).orElse(now));
         collectionRepository.getOrCreate(sessionId).startAiRequest(now);
         return new AiAnalyzeRequest(sessionId);
     }

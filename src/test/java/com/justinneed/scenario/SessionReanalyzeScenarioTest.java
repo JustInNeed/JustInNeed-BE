@@ -18,6 +18,7 @@ import com.justinneed.auth.domain.Member;
 import com.justinneed.session.analysis.AiInternalToken;
 import com.justinneed.session.analysis.client.AiAnalysisClient;
 import com.justinneed.session.analysis.domain.SessionRawPayload;
+import com.justinneed.session.analysis.domain.TestRawPayloads;
 import com.justinneed.session.analysis.dto.AiAnalyzeRequest;
 import com.justinneed.session.analysis.repository.SessionRawPayloadRepository;
 import com.justinneed.session.analysis.service.AnalysisRequestService;
@@ -125,7 +126,7 @@ class SessionReanalyzeScenarioTest extends ScenarioTestSupport {
                                 List.of())
                         .getId();
         if (raw) {
-            rawPayloads.save(new SessionRawPayload(id, me.getId(), RAW, LocalDateTime.now()));
+            rawPayloads.save(TestRawPayloads.of(id, me.getId(), RAW, LocalDateTime.now()));
         }
         return id;
     }
@@ -175,7 +176,7 @@ class SessionReanalyzeScenarioTest extends ScenarioTestSupport {
 
         verify(aiClient, timeout(3000)).requestAnalysis(any());
         await().atMost(3, TimeUnit.SECONDS).until(() -> status(id) == SessionStatus.ANALYZING);
-        assertThat(rawPayloads.findById(id).orElseThrow().getExpiresAt()).isNull();
+        assertThat(rawPayloads.findExpiresAt(id).orElse(null)).isNull();
         SessionCollection collection = collections.findById(id).orElseThrow();
         assertThat(collection.getFailedAt()).isNull();
         assertThat(collection.getInputFetchedAt()).isNull();

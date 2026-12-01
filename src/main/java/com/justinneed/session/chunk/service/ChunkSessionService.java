@@ -29,6 +29,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 청크 → 세션 원본 (확장 #34 · BE #116). 확장은 시작 · 종료 요청을 보내지 않으므로 끝은 청크로 판단한다.
@@ -71,6 +72,7 @@ public class ChunkSessionService {
     private final CollectionSettings settings;
     private final ExcludedUrlService excludedUrlService;
     private final TransactionTemplate transactionTemplate;
+    private final ObjectMapper objectMapper;
 
     public ChunkSessionService(
             BrowsingSessionRepository sessionRepository,
@@ -81,7 +83,8 @@ public class ChunkSessionService {
             AnalysisFailures failures,
             CollectionSettings settings,
             ExcludedUrlService excludedUrlService,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            ObjectMapper objectMapper) {
         this.sessionRepository = sessionRepository;
         this.collectionRepository = collectionRepository;
         this.chunkRepository = chunkRepository;
@@ -91,6 +94,7 @@ public class ChunkSessionService {
         this.settings = settings;
         this.excludedUrlService = excludedUrlService;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.objectMapper = objectMapper;
     }
 
     // 청크를 받은 뒤 (저장 커밋 뒤). 다 왔으면 합친다. 합친 결과 상태(READY), 아니면 null
@@ -240,7 +244,10 @@ public class ChunkSessionService {
         if (!rawPayloadRepository.existsById(session.getId())) {
             rawPayloadRepository.save(
                     new SessionRawPayload(
-                            session.getId(), session.getUserId(), bundle, LocalDateTime.now()));
+                            session.getId(),
+                            session.getUserId(),
+                            objectMapper.writeValueAsString(bundle),
+                            LocalDateTime.now()));
         }
         analysisRequestService.finishCollection(session.getId());
         log.info(

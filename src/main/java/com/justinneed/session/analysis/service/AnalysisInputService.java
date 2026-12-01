@@ -4,7 +4,6 @@ import com.justinneed.global.exception.CustomException;
 import com.justinneed.global.exception.ErrorCode;
 import com.justinneed.session.analysis.domain.AiClusterModel;
 import com.justinneed.session.analysis.domain.ClusterModelScope;
-import com.justinneed.session.analysis.domain.SessionRawPayload;
 import com.justinneed.session.analysis.dto.AiAnalysisInput;
 import com.justinneed.session.analysis.dto.AiSessionHistory;
 import com.justinneed.session.analysis.repository.AiClusterModelRepository;
@@ -70,7 +69,8 @@ public class AnalysisInputService {
         if (session.isDeleted() || session.getStatus() != SessionStatus.ANALYZING) {
             throw new CustomException(ErrorCode.ANALYSIS_NOT_IN_PROGRESS);
         }
-        SessionRawPayload rawPayload = rawPayloadRepository.findById(sessionId).orElse(null);
+        // 원본은 JSON 문자열 그대로 응답에 넣는다 (Map 으로 풀지 않는다)
+        String rawPayload = rawPayloadRepository.findPayloadJson(sessionId).orElse(null);
         if (rawPayload == null) {
             log.warn("[ai analysis] session {} 원본이 없어 FAILED", sessionId);
             failures.fail(session);
@@ -82,7 +82,7 @@ public class AnalysisInputService {
         return new AiAnalysisInput(
                 sessionId,
                 userId,
-                rawPayload.getPayload(),
+                rawPayload,
                 resultRepository.countActiveExcluding(userId, sessionId),
                 model(ClusterModelScope.USER, userId),
                 model(ClusterModelScope.GLOBAL, null));
