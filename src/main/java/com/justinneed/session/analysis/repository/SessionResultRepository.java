@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -56,4 +57,14 @@ public interface SessionResultRepository extends JpaRepository<SessionResult, Lo
             where result.sessionId in :sessionIds
             """)
     List<SessionMindmapRow> findMindmapRows(@Param("sessionIds") Collection<Long> sessionIds);
+
+    // 세션 삭제 때 그 세션의 분析 결과를 지운다
+    @Modifying
+    @Query("delete from SessionResult r where r.sessionId = :sessionId")
+    int deleteOfSession(@Param("sessionId") Long sessionId);
+
+    // 회원 탈퇴 때 그 회원의 분석 결과를 모두 지운다
+    @Modifying
+    @Query("delete from SessionResult r where r.userId = :userId")
+    int deleteAllOfUser(@Param("userId") Long userId);
 }

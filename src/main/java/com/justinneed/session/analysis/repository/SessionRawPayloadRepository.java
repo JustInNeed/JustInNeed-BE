@@ -31,4 +31,14 @@ public interface SessionRawPayloadRepository extends JpaRepository<SessionRawPay
     @Modifying(clearAutomatically = true)
     @Query("delete from SessionRawPayload payload where payload.expiresAt < :now")
     int deleteExpired(@Param("now") LocalDateTime now);
+
+    // 세션 삭제 때 그 세션의 원본을 지운다 (21일 만료를 기다리지 않는다)
+    @Modifying
+    @Query("delete from SessionRawPayload p where p.sessionId = :sessionId")
+    int deleteOfSession(@Param("sessionId") Long sessionId);
+
+    // 회원 탈퇴 때 그 회원의 원본을 모두 지운다
+    @Modifying
+    @Query("delete from SessionRawPayload p where p.userId = :userId")
+    int deleteAllOfUser(@Param("userId") Long userId);
 }

@@ -177,8 +177,10 @@ public class BrowsingSession extends BaseEntity {
         }
     }
 
+    // 요약은 떼면 orphanRemoval 로 함께 지워진다
     public void delete() {
         this.deletedAt = LocalDateTime.now();
+        this.summary = null;
     }
 
     public boolean isDeleted() {

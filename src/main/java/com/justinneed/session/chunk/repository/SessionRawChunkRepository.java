@@ -116,4 +116,9 @@ public interface SessionRawChunkRepository extends JpaRepository<SessionRawChunk
     int deleteFailedBefore(
             @Param("status") SessionStatus status,
             @Param("failedBefore") LocalDateTime failedBefore);
+
+    // 회원 탈퇴 때 그 회원이 보낸 기록 조각을 모두 지운다
+    @Modifying
+    @Query("delete from SessionRawChunk c where c.userId = :userId")
+    int deleteAllOfUser(@Param("userId") Long userId);
 }
