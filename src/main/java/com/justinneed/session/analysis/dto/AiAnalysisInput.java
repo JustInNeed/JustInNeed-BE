@@ -10,8 +10,8 @@ public record AiAnalysisInput(
         Long sessionId,
         Long userId,
         // 합친 원본 (session_raw_payloads.payload). 저장된 JSON 을 풀지 않고 그대로 응답에 넣는다
-        @JsonRawValue @Schema(implementation = Map.class, description = "합친 세션 원본 (stepC json)")
-                String session,
+        @JsonRawValue @Schema(types = "object", description = "합친 세션 원본 (stepC json)")
+                Object session,
         // 현재 세션을 뺀 삭제되지 않은 결과 수
         long previousSessions,
         @Nullable Map<String, Object> userModel,
