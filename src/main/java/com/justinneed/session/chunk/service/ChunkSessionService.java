@@ -172,6 +172,76 @@ public class ChunkSessionService {
         return SessionStatus.READY;
     }
 
+    /**
+     * 처리 대기(MERGE_PENDING) 세션 하나를 다시 합친다 (MergePendingRemergeScheduler). 시도 횟수를 먼저 따로 커밋한 뒤 합친다 —
+     * 합치다 서버가 죽어도(OOM 종료) 횟수가 남아 같은 세션을 끝없이 다시 잡지 않는다.
+     *
+     * <pre>
+     * 이미 maxAttempts 번 시도했거나 처리 대기가 아님   → null (아무것도 안 함)
+     * 합침                                          → READY (원본 저장, 커밋 뒤 AI 요청)
+     * 새 방식으로도 상한 초과                          → MERGE_PENDING 유지, 더 시도하지 않음 (청크 보관 — 버리지 않는다)
+     * 청크 없음 · 모순(BROKEN)                       → FAILED (1시간 조용한 세션 정리와 같은 규칙)
+     * 예외                                          → 롤백해 처리 대기로 남고, 다음 주기에 다시 (횟수는 이미 셈). maxAttempts 가 차면 더 시도하지 않는다
+     * </pre>
+     */
+    public SessionStatus remergePending(Long sessionId, int maxAttempts, LocalDateTime now) {
+        Integer attempt =
+                transactionTemplate.execute(
+                        status -> {
+                            BrowsingSession session = lockPending(sessionId);
+                            if (session == null) {
+                                return null;
+                            }
+                            var collection = collectionRepository.getOrCreate(sessionId);
+                            if (collection.getRemergeAttempts() >= maxAttempts) {
+                                return null;
+                            }
+                            return collection.startRemerge(now);
+                        });
+        if (attempt == null) {
+            return null;
+        }
+        log.info("[chunk] 처리 대기 세션 {} 다시 합치기 {}/{}회", sessionId, attempt, maxAttempts);
+        return transactionTemplate.execute(status -> remergeLocked(sessionId, maxAttempts));
+    }
+
+    private SessionStatus remergeLocked(Long sessionId, int maxAttempts) {
+        BrowsingSession session = lockPending(sessionId);
+        if (session == null) {
+            return null;
+        }
+        session.reopenForMerge();
+        MergeResult merge = mergeLocked(session, true);
+        return switch (merge.outcome()) {
+            case MERGED -> SessionStatus.READY;
+            case TOO_LARGE -> {
+                collectionRepository.getOrCreate(sessionId).stopRemerge(maxAttempts);
+                log.warn("[chunk] 처리 대기 세션 {} 는 새 방식으로도 상한을 넘어 처리 대기로 둔다 (청크 보관)", sessionId);
+                yield SessionStatus.MERGE_PENDING;
+            }
+            case WAITING, BROKEN -> {
+                log.warn(
+                        "[chunk] 처리 대기 세션 {} 합칠 수 없어 FAILED: {} {}",
+                        sessionId,
+                        merge.completeness().state(),
+                        merge.completeness().problems());
+                failures.fail(session);
+                yield SessionStatus.FAILED;
+            }
+        };
+    }
+
+    private BrowsingSession lockPending(Long sessionId) {
+        BrowsingSession session = sessionRepository.lockById(sessionId).orElse(null);
+        if (session == null
+                || session.isDeleted()
+                || session.getStatus() != SessionStatus.MERGE_PENDING
+                || session.getCollectorSessionId() == null) {
+            return null;
+        }
+        return session;
+    }
+
     /** 합치기 결과. MERGED = 원본 저장 · 분석 대기, TOO_LARGE = 처리 대기(MERGE_PENDING)로 보류, 나머지는 아무것도 바꾸지 않음 */
     public enum MergeOutcome {
         MERGED,

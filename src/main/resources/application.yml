@@ -102,6 +102,11 @@ app:
     scheduler-interval: 30s
     # 합치지 못할 때(원본 형식 오류 등) 시도하는 횟수. 다 차면 FAILED
     merge-max-attempts: 3
+    # 처리 대기(MERGE_PENDING) 세션 다시 합치기. AI 쪽 메모리 · 시간 제한을 확인한 뒤 켠다 (한 주기에 한 세션, 서버가 죽어도 횟수가 남는다)
+    remerge-enabled: false
+    remerge-interval: 10m
+    # 세션마다 다시 합치기를 시도하는 횟수. 다 차도 FAILED 로 바꾸지 않고 처리 대기로 둔다 (청크 보관)
+    remerge-max-attempts: 2
     # 합칠 청크 payload 의 JSON 글자 수 합 상한. 넘으면 합치지 않고 처리 대기(MERGE_PENDING)로 보류한다 (청크는 보관).
     # 2026-12-01 기준 정상 세션 최대 약 1,230만 자, 장애를 낸 세션 약 5,410만 자
     # 청크를 하나씩 읽어 합치므로(예전처럼 한꺼번에 올리지 않음) 메모리 상한이 아니라 비정상적으로 큰 세션을 거르는 값이다

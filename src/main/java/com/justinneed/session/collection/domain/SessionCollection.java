@@ -50,6 +50,13 @@ public class SessionCollection {
     @Column(name = "failed_at")
     private LocalDateTime failedAt;
 
+    // 처리 대기(MERGE_PENDING) 세션을 다시 합치려 한 횟수. 합치기 전에 먼저 커밋해 서버가 죽어도 남는다 (null = 0, 기존 행에 칸을 더할 수 있게)
+    @Column(name = "remerge_attempts")
+    private Integer remergeAttempts;
+
+    @Column(name = "remerge_started_at")
+    private LocalDateTime remergeStartedAt;
+
     protected SessionCollection() {}
 
     public SessionCollection(Long sessionId) {
@@ -58,6 +65,26 @@ public class SessionCollection {
 
     public void chunkReceived(LocalDateTime receivedAt) {
         this.lastChunkAt = receivedAt;
+    }
+
+    // 처리 대기 재합치기 한 번 시작. 늘린 횟수를 돌려준다
+    public int startRemerge(LocalDateTime startedAt) {
+        this.remergeAttempts = getRemergeAttempts() + 1;
+        this.remergeStartedAt = startedAt;
+        return remergeAttempts;
+    }
+
+    // 새 방식으로도 너무 커서 더 시도하지 않는다 (처리 대기로 남는다)
+    public void stopRemerge(int maxAttempts) {
+        this.remergeAttempts = Math.max(getRemergeAttempts(), maxAttempts);
+    }
+
+    public int getRemergeAttempts() {
+        return remergeAttempts == null ? 0 : remergeAttempts;
+    }
+
+    public LocalDateTime getRemergeStartedAt() {
+        return remergeStartedAt;
     }
 
     public int increaseMergeAttempts() {

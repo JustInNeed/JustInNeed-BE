@@ -12,10 +12,12 @@ import com.justinneed.session.analysis.client.AiAnalysisClient;
 import com.justinneed.session.analysis.repository.SessionRawPayloadRepository;
 import com.justinneed.session.chunk.repository.SessionRawChunkRepository;
 import com.justinneed.session.chunk.service.ChunkSessionTimeoutScheduler;
+import com.justinneed.session.chunk.service.MergePendingRemergeScheduler;
 import com.justinneed.session.collection.repository.SessionCollectionRepository;
 import com.justinneed.session.management.domain.BrowsingSession;
 import com.justinneed.session.management.domain.SessionStatus;
 import java.io.InputStream;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,6 +63,8 @@ class SessionCollectionOutputLimitScenarioTest extends ScenarioTestSupport {
     @Autowired private SessionRawChunkRepository chunkRepository;
 
     @Autowired private PlatformTransactionManager transactionManager;
+
+    @Autowired private MergePendingRemergeScheduler remerge;
 
     @Autowired private JdbcTemplate jdbc;
 
@@ -136,5 +140,22 @@ class SessionCollectionOutputLimitScenarioTest extends ScenarioTestSupport {
         assertThat(timeouts.closeQuietSessions(lastChunkAt.plusHours(2))).isZero();
         assertThat(row().getStatus()).isEqualTo(SessionStatus.MERGE_PENDING);
         verify(aiClient, after(300).never()).requestAnalysis(any());
+    }
+
+    @Test
+    @DisplayName("새 방식으로도 결과가 상한을 넘는 처리 대기 세션은 다시 합치기에서도 처리 대기로 두고, 더 시도하지 않는다 (FAILED 아님)")
+    void remergeStillTooLargeStaysPending() throws Exception {
+        send(1).andExpect(status().isCreated());
+        send(2).andExpect(status().isCreated());
+        assertThat(row().getStatus()).isEqualTo(SessionStatus.MERGE_PENDING);
+
+        assertThat(remerge.remergeNext(LocalDateTime.now())).isTrue();
+
+        assertThat(row().getStatus()).isEqualTo(SessionStatus.MERGE_PENDING);
+        assertThat(collections.findById(row().getId()).orElseThrow().getFailedAt()).isNull();
+        assertThat(rawPayloads.existsById(row().getId())).isFalse();
+        assertThat(storedChunks()).isEqualTo(2);
+        // 더 시도하지 않는다
+        assertThat(remerge.remergeNext(LocalDateTime.now())).isFalse();
     }
 }

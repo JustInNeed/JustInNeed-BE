@@ -137,6 +137,14 @@ public class BrowsingSession extends BaseEntity {
         this.status = SessionStatus.MERGE_PENDING;
     }
 
+    // 처리 대기 세션을 다시 합치기 직전에 수집 중으로 되돌린다 (재합치기 트랜잭션 안에서만. 실패하면 롤백되어 처리 대기로 남는다)
+    public void reopenForMerge() {
+        if (this.status != SessionStatus.MERGE_PENDING) {
+            throw new IllegalStateException("처리 대기 세션만 다시 합칠 수 있음: " + status);
+        }
+        this.status = SessionStatus.COLLECTING;
+    }
+
     // 상태만 바꾼다. 서비스에서는 실패 시각 · 보관 기한도 남도록 AnalysisFailures 를 거친다
     public void failAnalysis() {
         this.status = SessionStatus.FAILED;
