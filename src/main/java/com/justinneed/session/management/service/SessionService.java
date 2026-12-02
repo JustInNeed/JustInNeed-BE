@@ -43,6 +43,7 @@ public class SessionService {
     private final CommunityProfiles profiles;
     private final CommunityCardSync cards;
     private final ObjectMapper objectMapper;
+    private final SessionDataEraser eraser;
 
     public SessionService(
             BrowsingSessionRepository sessionRepository,
@@ -51,7 +52,8 @@ public class SessionService {
             CommunitySharing sharing,
             CommunityProfiles profiles,
             CommunityCardSync cards,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            SessionDataEraser eraser) {
         this.sessionRepository = sessionRepository;
         this.resultRepository = resultRepository;
         this.chunkRepository = chunkRepository;
@@ -59,6 +61,7 @@ public class SessionService {
         this.profiles = profiles;
         this.cards = cards;
         this.objectMapper = objectMapper;
+        this.eraser = eraser;
     }
 
     public SessionPageResponse getSessions(Long userId, int page, int size, boolean favoriteOnly) {
@@ -167,6 +170,7 @@ public class SessionService {
         if (session.getCollectorSessionId() != null) {
             chunkRepository.deleteBySession(userId, session.getCollectorSessionId());
         }
+        eraser.eraseSession(sessionId);
         cards.sync(session);
     }
 

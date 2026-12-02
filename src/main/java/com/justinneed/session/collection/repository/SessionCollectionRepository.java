@@ -5,6 +5,7 @@ import com.justinneed.session.management.domain.SessionStatus;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -64,4 +65,15 @@ public interface SessionCollectionRepository extends JpaRepository<SessionCollec
     List<Long> findCallbackOverdue(
             @Param("status") SessionStatus status,
             @Param("fetchedBefore") LocalDateTime fetchedBefore);
+
+    // 세션 삭제 때 그 세션의 수집 · 분석 진행 기록을 지운다
+    @Modifying
+    @Query("delete from SessionCollection c where c.sessionId = :sessionId")
+    int deleteOfSession(@Param("sessionId") Long sessionId);
+
+    // 회원 탈퇴 때 그 회원 세션의 수집 · 분석 진행 기록을 모두 지운다 (세션 행보다 먼저)
+    @Modifying
+    @Query(
+            "delete from SessionCollection c where c.sessionId in (select s.id from BrowsingSession s where s.userId = :userId)")
+    int deleteAllOfUser(@Param("userId") Long userId);
 }

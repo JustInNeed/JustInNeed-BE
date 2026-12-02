@@ -11,6 +11,7 @@ import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -156,4 +157,15 @@ public interface BrowsingSessionRepository extends JpaRepository<BrowsingSession
         return lockById(id)
                 .filter(session -> session.getUserId().equals(userId) && !session.isDeleted());
     }
+
+    // 회원 탈퇴 때 그 회원 세션의 요약을 모두 지운다 (세션 행보다 먼저 — 요약이 세션을 외래키로 가리킨다)
+    @Modifying
+    @Query(
+            "delete from Summary m where m.sessionId in (select s.id from BrowsingSession s where s.userId = :userId)")
+    int deleteSummariesOfUser(@Param("userId") Long userId);
+
+    // 회원 탈퇴 때 그 회원의 세션 행을 모두 지운다. 요약 · 수집 기록을 먼저 지운 뒤 부른다
+    @Modifying
+    @Query("delete from BrowsingSession s where s.userId = :userId")
+    int deleteAllOfUser(@Param("userId") Long userId);
 }

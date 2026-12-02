@@ -21,7 +21,7 @@ public interface CommunityBookmarkRepository extends JpaRepository<CommunityBook
 
     Slice<CommunityBookmark> findByUserId(Long userId, Pageable pageable);
 
-    // 탈퇴 회원의 행은 남기고 숫자에서만 뺀다
+    // 탈퇴 때 지우지만, 그 전에 탈퇴해 남은 행이 있어 숫자에서도 뺀다
     @Query(
             """
             select b.cardSessionId as sessionId, count(b) as total from CommunityBookmark b
@@ -50,4 +50,9 @@ public interface CommunityBookmarkRepository extends JpaRepository<CommunityBook
 
         Long getBookmarkId();
     }
+
+    // 회원 탈퇴 때 그 회원의 행을 한 번에 지운다
+    @Modifying
+    @Query("delete from CommunityBookmark b where b.userId = :memberId")
+    int deleteAllOfMember(@Param("memberId") Long memberId);
 }
