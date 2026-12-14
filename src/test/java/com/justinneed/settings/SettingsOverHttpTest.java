@@ -8,6 +8,7 @@ import com.justinneed.auth.jwt.JwtTokenProvider;
 import com.justinneed.auth.repository.MemberRepository;
 import com.justinneed.settings.collection.domain.ExcludedUrl;
 import com.justinneed.settings.collection.repository.ExcludedUrlRepository;
+import com.justinneed.settings.collection.service.ExcludedUrlService;
 import com.justinneed.settings.extension.domain.ExtensionSetting;
 import com.justinneed.settings.extension.repository.ExtensionSettingRepository;
 import java.net.URI;
@@ -77,7 +78,7 @@ class SettingsOverHttpTest {
     }
 
     @Test
-    @DisplayName("[MEM-5-1 R2] 설정 화면을 동시에 처음 열어도 모두 200 이고 기본 URL 은 5개다")
+    @DisplayName("[MEM-5-1 R2] 설정 화면을 동시에 처음 열어도 모두 200 이고 기본 URL 은 한 벌만 생긴다")
     void concurrentFirstOpen() throws Exception {
         for (int round = 0; round < ROUNDS; round++) {
             Member member = newMember();
@@ -86,7 +87,8 @@ class SettingsOverHttpTest {
             List<HttpResponse<String>> responses = race(List.of(open, open, open, open));
 
             assertThat(statuses(responses)).containsOnly(200);
-            assertThat(excludedUrls.countByMemberId(member.getId())).isEqualTo(5);
+            assertThat(excludedUrls.countByMemberId(member.getId()))
+                    .isEqualTo(ExcludedUrlService.DEFAULT_URLS.size());
         }
     }
 
@@ -104,13 +106,13 @@ class SettingsOverHttpTest {
     }
 
     @Test
-    @DisplayName("[MEM-5-3 R2] 99개인 회원이 서로 다른 URL 을 동시에 추가해도 100개를 넘지 않는다")
+    @DisplayName("[MEM-5-3 R2] 직접 추가한 URL 이 99개인 회원이 서로 다른 URL 을 동시에 추가해도 100개를 넘지 않는다")
     void concurrentAddKeepsLimit() throws Exception {
         for (int round = 0; round < ROUNDS; round++) {
             Member member = newMember();
             send(request(member, EXCLUDED_URLS).GET().build());
             List<ExcludedUrl> filler = new ArrayList<>();
-            for (int i = 0; i < 94; i++) {
+            for (int i = 0; i < 99; i++) {
                 filler.add(
                         new ExcludedUrl(
                                 member.getId(), "site" + i + ".com", "site" + i + ".com", false));
@@ -126,7 +128,9 @@ class SettingsOverHttpTest {
                                     addUrl(member, "race-d.com")));
 
             assertThat(statuses(responses)).containsExactly(201, 400, 400, 400);
-            assertThat(excludedUrls.countByMemberId(member.getId())).isEqualTo(100);
+            // 기본 URL 은 100개에 세지 않는다 (#150)
+            assertThat(excludedUrls.countByMemberIdAndDefaultUrlFalse(member.getId()))
+                    .isEqualTo(100);
         }
     }
 

@@ -24,8 +24,10 @@ import com.justinneed.auth.dto.TokenResponse;
 import com.justinneed.auth.service.AuthTokenService;
 import com.justinneed.settings.collection.domain.ExcludedUrl;
 import com.justinneed.settings.collection.repository.ExcludedUrlRepository;
+import com.justinneed.settings.collection.service.ExcludedUrlService;
 import com.justinneed.settings.extension.repository.ExtensionSettingRepository;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -64,6 +66,20 @@ class SettingsScenarioTest extends ScenarioTestSupport {
         return readLong(postUrl(me, url).andExpect(status().isCreated()), "$.data.excludedUrlId");
     }
 
+    private static final List<String> DEFAULTS = ExcludedUrlService.DEFAULT_URLS;
+
+    /** 목록 순서 (체크된 항목 안에서) — 도메인, 그 안에서 URL 순. 테스트 URL 은 www · 포트가 없어 첫 / 앞이 도메인 */
+    private static List<String> inListOrder(List<String> urls) {
+        Comparator<String> byDomain = Comparator.comparing(u -> u.split("/", 2)[0]);
+        return urls.stream().sorted(byDomain.thenComparing(Comparator.naturalOrder())).toList();
+    }
+
+    private static List<String> plus(List<String> a, String... b) {
+        List<String> all = new ArrayList<>(a);
+        all.addAll(List.of(b));
+        return all;
+    }
+
     private Long urlId(Member me, String url) throws Exception {
         List<Number> found =
                 read(
@@ -77,7 +93,7 @@ class SettingsScenarioTest extends ScenarioTestSupport {
     class ExcludedUrls {
 
         @Test
-        @DisplayName("[MEM-5-1 S1] 처음 열면 기본 제외 URL 5개가 체크된 채로 도메인 순으로 온다 (MEM-5-1)")
+        @DisplayName("[MEM-5-1 S1] 처음 열면 기본 제외 URL 이 모두 체크된 채로 도메인 순으로 온다 (MEM-5-1)")
         void defaultsOnFirstOpen() throws Exception {
             Member me = member("sprout");
 
@@ -87,21 +103,17 @@ class SettingsScenarioTest extends ScenarioTestSupport {
                     .andExpect(jsonPath("$.data.code").value(200))
                     .andExpect(
                             jsonPath("$.data.excludedUrls[*].url")
-                                    .value(
-                                            contains(
-                                                    "instagram.com",
-                                                    "mail.google.com",
-                                                    "tiktok.com",
-                                                    "twitter.com",
-                                                    "youtube.com/shorts")))
+                                    .value(contains(inListOrder(DEFAULTS).toArray())))
                     .andExpect(jsonPath("$.data.excludedUrls[0].excludedUrlId").isNumber())
-                    .andExpect(jsonPath("$.data.excludedUrls[4].domain").value("youtube.com"))
                     .andExpect(
-                            jsonPath("$.data.excludedUrls[*].isDefault")
-                                    .value(contains(true, true, true, true, true)))
+                            jsonPath(
+                                            "$.data.excludedUrls[?(@.url == 'discord.com/channels')].domain")
+                                    .value(contains("discord.com")))
+                    .andExpect(
+                            jsonPath("$.data.excludedUrls[*].isDefault").value(everyItem(is(true))))
                     .andExpect(
                             jsonPath("$.data.excludedUrls[*].isExcluded")
-                                    .value(contains(true, true, true, true, true)));
+                                    .value(everyItem(is(true))));
         }
 
         @Test
@@ -168,17 +180,17 @@ class SettingsScenarioTest extends ScenarioTestSupport {
 
         @Test
         @DisplayName(
-                "[MEM-5-3 S6] 기본 URL 포함 100개가 차면 더 추가할 수 없다 (400 'URL은 최대 100개까지 등록할 수 있습니다.')")
-        void limitIsHundredIncludingDefaults() throws Exception {
+                "[MEM-5-3 S6] 직접 추가한 URL 이 100개가 차면 더 추가할 수 없다 (400 'URL은 최대 100개까지 등록할 수 있습니다.'). 기본 URL 은 세지 않는다 (#150)")
+        void limitIsHundredUserUrls() throws Exception {
             Member me = member("sprout");
-            mvc.perform(get(EXCLUDED_URLS).with(as(me))).andExpect(okEnvelope()); // 기본 URL 5개 생성
+            mvc.perform(get(EXCLUDED_URLS).with(as(me))).andExpect(okEnvelope()); // 기본 URL 생성
             List<ExcludedUrl> filler = new ArrayList<>();
-            for (int i = 0; i < 94; i++) {
+            for (int i = 0; i < 99; i++) {
                 filler.add(
                         new ExcludedUrl(
                                 me.getId(), "site" + i + ".com", "site" + i + ".com", false));
             }
-            excludedUrls.saveAllAndFlush(filler); // 기본 5 + 94 = 99개
+            excludedUrls.saveAllAndFlush(filler); // 직접 추가 99개 (+ 기본 URL)
 
             postUrl(me, "https://hundredth.com").andExpect(status().isCreated());
             postUrl(me, "https://over.com")
@@ -214,16 +226,17 @@ class SettingsScenarioTest extends ScenarioTestSupport {
                             jsonPath("$.data.excludedUrls[*].url")
                                     .value(
                                             contains(
-                                                    "instagram.com",
-                                                    "mail.google.com",
-                                                    "tiktok.com",
-                                                    "twitter.com",
-                                                    "youtube.com/shorts",
-                                                    "naver.com/blog",
-                                                    "tistory.com/feed")))
+                                                    plus(
+                                                                    inListOrder(DEFAULTS),
+                                                                    "naver.com/blog",
+                                                                    "tistory.com/feed")
+                                                            .toArray())))
                     .andExpect(
-                            jsonPath("$.data.excludedUrls[*].isExcluded")
-                                    .value(contains(true, true, true, true, true, false, false)));
+                            jsonPath("$.data.excludedUrls[-2:].isExcluded")
+                                    .value(contains(false, false)))
+                    .andExpect(
+                            jsonPath("$.data.excludedUrls[?(@.isExcluded == true)]")
+                                    .value(hasSize(DEFAULTS.size())));
         }
 
         @Test
@@ -301,15 +314,14 @@ class SettingsScenarioTest extends ScenarioTestSupport {
                             jsonPath("$.data.excludedUrls[*].url")
                                     .value(
                                             contains(
-                                                    "instagram.com",
-                                                    "mail.google.com",
-                                                    "naver.com/blog",
-                                                    "tiktok.com",
-                                                    "tistory.com",
-                                                    "tistory.com/feed",
-                                                    "tistory.com/skin",
-                                                    "twitter.com",
-                                                    "youtube.com/shorts")));
+                                                    inListOrder(
+                                                                    plus(
+                                                                            DEFAULTS,
+                                                                            "tistory.com/feed",
+                                                                            "tistory.com/skin",
+                                                                            "tistory.com",
+                                                                            "naver.com/blog"))
+                                                            .toArray())));
         }
 
         @Test
@@ -455,10 +467,11 @@ class SettingsScenarioTest extends ScenarioTestSupport {
         void subdomainIsKept() throws Exception {
             Member me = member("sprout");
 
-            postUrl(me, "https://mail.naver.com")
+            // mail.naver.com 은 기본 URL 이 되어(#150) 기본이 아닌 하위 도메인으로 본다
+            postUrl(me, "https://cafe.naver.com")
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.data.url").value("mail.naver.com"))
-                    .andExpect(jsonPath("$.data.domain").value("mail.naver.com"));
+                    .andExpect(jsonPath("$.data.url").value("cafe.naver.com"))
+                    .andExpect(jsonPath("$.data.domain").value("cafe.naver.com"));
         }
 
         @Test
@@ -490,7 +503,7 @@ class SettingsScenarioTest extends ScenarioTestSupport {
         }
 
         @Test
-        @DisplayName("[MEM-5-1 S5] 기본 제외 URL 은 디자인 목처럼 5개이고 100개가 넘어도 채운다")
+        @DisplayName("[MEM-5-1 S5] 기본 제외 URL 은 직접 추가한 URL 이 100개여도 모두 채운다 (#150)")
         void defaultsMatchDesign() throws Exception {
             Member me = member("sprout");
             List<ExcludedUrl> filler = new ArrayList<>();
@@ -504,14 +517,52 @@ class SettingsScenarioTest extends ScenarioTestSupport {
             mvc.perform(get(EXCLUDED_URLS).with(as(me)))
                     .andExpect(
                             jsonPath("$.data.excludedUrls[?(@.isDefault == true)].url")
-                                    .value(
-                                            containsInAnyOrder(
-                                                    "instagram.com",
-                                                    "mail.google.com",
-                                                    "youtube.com/shorts",
-                                                    "twitter.com",
-                                                    "tiktok.com")))
-                    .andExpect(jsonPath("$.data.excludedUrls", hasSize(105)));
+                                    .value(containsInAnyOrder(DEFAULTS.toArray())))
+                    .andExpect(jsonPath("$.data.excludedUrls", hasSize(100 + DEFAULTS.size())));
+        }
+
+        @Test
+        @DisplayName("[#150 S3] 직접 추가해 둔 URL 이 기본 URL 이 되면, 꺼 두었어도 기본으로 바뀌고 켜진다")
+        void userUrlBecomesDefault() throws Exception {
+            Member me = member("sprout");
+            ExcludedUrl youtube = new ExcludedUrl(me.getId(), "youtube.com", "youtube.com", false);
+            youtube.updateExcluded(false);
+            excludedUrls.saveAndFlush(youtube);
+
+            mvc.perform(get(EXCLUDED_URLS).with(as(me)))
+                    .andExpect(okEnvelope())
+                    .andExpect(
+                            jsonPath("$.data.excludedUrls[?(@.url == 'youtube.com')].isDefault")
+                                    .value(contains(true)))
+                    .andExpect(
+                            jsonPath("$.data.excludedUrls[?(@.url == 'youtube.com')].isExcluded")
+                                    .value(contains(true)))
+                    .andExpect(jsonPath("$.data.excludedUrls", hasSize(DEFAULTS.size())));
+        }
+
+        @Test
+        @DisplayName("[#150 R1] 기본 목록에서 빠진 youtube.com/shorts 행은 기본이 풀려 지울 수 있다")
+        void retiredDefaultBecomesUserUrl() throws Exception {
+            Member me = member("sprout");
+            ExcludedUrl shorts =
+                    excludedUrls.saveAndFlush(
+                            new ExcludedUrl(me.getId(), "youtube.com/shorts", "youtube.com", true));
+
+            mvc.perform(get(EXCLUDED_URLS).with(as(me)))
+                    .andExpect(
+                            jsonPath(
+                                            "$.data.excludedUrls[?(@.url == 'youtube.com/shorts')].isDefault")
+                                    .value(contains(false)))
+                    .andExpect(
+                            jsonPath("$.data.excludedUrls[?(@.isDefault == true)]")
+                                    .value(hasSize(DEFAULTS.size())));
+
+            mvc.perform(
+                            delete(EXCLUDED_URLS)
+                                    .with(as(me))
+                                    .with(json(Map.of("excludedUrlIds", List.of(shorts.getId())))))
+                    .andExpect(okEnvelope())
+                    .andExpect(jsonPath("$.data.deletedCount").value(1));
         }
     }
 
