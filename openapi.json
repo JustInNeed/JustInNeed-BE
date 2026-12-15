@@ -2600,6 +2600,10 @@
           "bio" : {
             "type" : [ "string", "null" ]
           },
+          "followerCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
           "hashtags" : {
             "items" : {
               "$ref" : "#/components/schemas/TagView"
@@ -2648,7 +2652,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "bio", "hashtags", "interests", "likeCount", "nickname", "pinnedSessions", "sharedSessionCount", "topHashtags", "totalNodeCount", "userId", "visibility" ],
+        "required" : [ "bio", "followerCount", "hashtags", "interests", "likeCount", "nickname", "pinnedSessions", "sharedSessionCount", "topHashtags", "totalNodeCount", "userId", "visibility" ],
         "type" : "object"
       },
       "MySession" : {
@@ -2897,6 +2901,10 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "followerCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
           "following" : {
             "type" : "boolean"
           },
@@ -2939,7 +2947,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "bio", "code", "following", "interests", "likeCount", "likedByMe", "nickname", "sharedSessionCount", "topHashtags", "totalNodeCount", "userId", "visibility" ],
+        "required" : [ "bio", "code", "followerCount", "following", "interests", "likeCount", "likedByMe", "nickname", "sharedSessionCount", "topHashtags", "totalNodeCount", "userId", "visibility" ],
         "type" : "object"
       },
       "ProfileCard" : {

@@ -452,6 +452,33 @@ class OtherProfileScenarioTest extends ScenarioTestSupport {
     }
 
     @Test
+    @DisplayName("[X-OPRF-01 S4] 팔로워 수: 팔로우하면 오르고 해제하면 내려가며, 탈퇴한 사람의 팔로우는 세지 않는다")
+    void followerCount() throws Exception {
+        String follow = "/community/profiles/{id}/follow";
+        mvc.perform(get("/community/profiles/{id}", wanderer.id()).with(as(me)))
+                .andExpect(jsonPath("$.data.followerCount").value(0));
+
+        mvc.perform(patch(follow, wanderer.id()).with(as(me)).with(json(Map.of("following", true))))
+                .andExpect(okEnvelope());
+        mvc.perform(
+                        patch(follow, wanderer.id())
+                                .with(as(foodtrip))
+                                .with(json(Map.of("following", true))))
+                .andExpect(okEnvelope());
+        mvc.perform(get("/community/profiles/{id}", wanderer.id()).with(as(me)))
+                .andExpect(jsonPath("$.data.followerCount").value(2));
+
+        mvc.perform(
+                        patch(follow, wanderer.id())
+                                .with(as(me))
+                                .with(json(Map.of("following", false))))
+                .andExpect(okEnvelope());
+        withdraw(foodtrip);
+        mvc.perform(get("/community/profiles/{id}", wanderer.id()).with(as(me)))
+                .andExpect(jsonPath("$.data.followerCount").value(0));
+    }
+
+    @Test
     @DisplayName("공유 세션 카드에 FE SessionCard 가 읽는 제목 · 시작/종료 시각 · 페이지 수가 온다")
     void sharedSessionCardFields() throws Exception {
         showContent();

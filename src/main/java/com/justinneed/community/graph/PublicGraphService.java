@@ -278,6 +278,7 @@ public class PublicGraphService {
                 likes.countByProfileId(ownerId),
                 likes.existsByActorIdAndProfileId(viewerId, ownerId),
                 follows.existsByActorIdAndTargetId(viewerId, ownerId),
+                follows.countFollowers(ownerId),
                 sharing.publicSessionCount(profile));
     }
 
@@ -361,6 +362,7 @@ public class PublicGraphService {
             long likeCount,
             boolean likedByMe,
             boolean following,
+            long followerCount,
             long sharedSessionCount) {}
 
     public record Original(

@@ -257,7 +257,20 @@ class MyProfileScenarioTest extends ScenarioTestSupport {
                 .andExpect(jsonPath("$.data.totalNodeCount").value(homeTotal.intValue()))
                 .andExpect(jsonPath("$.data.sharedSessionCount").value(2))
                 .andExpect(jsonPath("$.data.likeCount").value(1))
+                .andExpect(jsonPath("$.data.followerCount").value(0))
                 .andExpect(jsonPath("$.data.pinnedSessions", empty()));
+    }
+
+    @Test
+    @DisplayName("[X-PRF-02] 내 프로필 헤더에 나를 팔로우한 사람 수가 온다")
+    void myFollowerCount() throws Exception {
+        mvc.perform(
+                        patch("/community/profiles/{id}/follow", me.getId())
+                                .with(as(viewer))
+                                .with(json(Map.of("following", true))))
+                .andExpect(okEnvelope());
+
+        profile().andExpect(jsonPath("$.data.followerCount").value(1));
     }
 
     @Test
