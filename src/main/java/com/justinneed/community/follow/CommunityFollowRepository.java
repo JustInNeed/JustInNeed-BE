@@ -28,6 +28,14 @@ public interface CommunityFollowRepository extends Repository<CommunityFollow, L
 
     boolean existsByActorIdAndTargetId(Long actorId, Long targetId);
 
+    // 팔로워 수 = 이 회원을 팔로우한 사람 수. 탈퇴한 회원이 남긴 행은 숫자에서 뺀다 (프로필 좋아요 수와 같은 규칙)
+    @Query(
+            """
+            select count(f) from CommunityFollow f where f.targetId = :targetId
+            and exists (select m.id from Member m where m.id = f.actorId and m.withdrawnAt is null)
+            """)
+    long countFollowers(@Param("targetId") Long targetId);
+
     @Query(
             "select f.targetId from CommunityFollow f where f.actorId = :actorId and f.targetId in :targetIds")
     List<Long> findFollowedTargets(

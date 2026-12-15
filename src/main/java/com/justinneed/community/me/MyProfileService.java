@@ -17,6 +17,7 @@ import com.justinneed.community.domain.CommunityProfile;
 import com.justinneed.community.domain.NodeVisibility;
 import com.justinneed.community.edit.ProfileEditService;
 import com.justinneed.community.edit.ProfileEditService.TagView;
+import com.justinneed.community.follow.CommunityFollowRepository;
 import com.justinneed.community.graph.PublicGraphService;
 import com.justinneed.community.reaction.ProfileLikeRepository;
 import com.justinneed.community.repository.CommunitySessionRepository;
@@ -69,6 +70,7 @@ public class MyProfileService {
     private final ProfileEditService edit;
     private final HomeService home;
     private final ProfileLikeRepository likes;
+    private final CommunityFollowRepository follows;
     private final MemberRepository members;
 
     public MyProfileService(
@@ -81,6 +83,7 @@ public class MyProfileService {
             ProfileEditService edit,
             HomeService home,
             ProfileLikeRepository likes,
+            CommunityFollowRepository follows,
             MemberRepository members) {
         this.profiles = profiles;
         this.sharing = sharing;
@@ -91,6 +94,7 @@ public class MyProfileService {
         this.edit = edit;
         this.home = home;
         this.likes = likes;
+        this.follows = follows;
         this.members = members;
     }
 
@@ -125,6 +129,7 @@ public class MyProfileService {
                 home.totalNodes(userId),
                 sharing.visibleSessions(profile).size(),
                 likes.countByProfileId(userId),
+                follows.countFollowers(userId),
                 top,
                 hashtags,
                 interests,
@@ -295,6 +300,7 @@ public class MyProfileService {
             long totalNodeCount,
             long sharedSessionCount,
             long likeCount,
+            long followerCount,
             List<TagView> topHashtags,
             List<TagView> hashtags,
             List<MyInterest> interests,
