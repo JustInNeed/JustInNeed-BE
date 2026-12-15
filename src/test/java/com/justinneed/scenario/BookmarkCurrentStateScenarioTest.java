@@ -1190,4 +1190,27 @@ class BookmarkCurrentStateScenarioTest extends ScenarioTestSupport {
             statistics.setStatisticsEnabled(enabled);
         }
     }
+
+    @Test
+    @DisplayName("미니 마인드맵 목록은 target 으로 해시태그로 고른 저장과 노드로 고른 저장을 나눠 받는다. 빼면 전부, 잘못된 값은 400")
+    void mindmapsByTarget() throws Exception {
+        Long byNode = saveNodes(List.of(node(CASTLE)));
+        Long byTag = saveTags("비엔나");
+
+        mvc.perform(get(SAVED).param("target", "HASHTAG").with(as(me)))
+                .andExpect(okEnvelope())
+                .andExpect(
+                        jsonPath("$.data.mindmaps[*].bookmarkId")
+                                .value(contains(byTag.intValue())));
+        mvc.perform(get(SAVED).param("target", "NODE").with(as(me)))
+                .andExpect(
+                        jsonPath("$.data.mindmaps[*].bookmarkId")
+                                .value(contains(byNode.intValue())));
+        mvc.perform(get(SAVED).with(as(me)))
+                .andExpect(
+                        jsonPath("$.data.mindmaps[*].bookmarkId")
+                                .value(contains(byTag.intValue(), byNode.intValue())));
+        mvc.perform(get(SAVED).param("target", "CARD").with(as(me)))
+                .andExpect(status().isBadRequest());
+    }
 }

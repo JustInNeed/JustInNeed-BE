@@ -28,7 +28,8 @@ public class BookmarkQueryController {
     public ApiResponse<BookmarkQueryService.Mindmaps> mindmaps(
             @AuthenticationPrincipal Long userId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.ok(service.mindmaps(userId, page, size));
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) TargetType target) {
+        return ApiResponse.ok(service.mindmaps(userId, page, size, target));
     }
 }
