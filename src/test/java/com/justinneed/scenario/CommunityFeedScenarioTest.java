@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.justinneed.auth.domain.Member;
 import com.justinneed.session.management.domain.Source;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,6 +76,12 @@ class CommunityFeedScenarioTest extends ScenarioTestSupport {
     }
 
     private void bookmarkHashtag(Member actor, Member owner, String hashtag) throws Exception {
+        bookmarkHashtags(actor, owner, hashtag);
+    }
+
+    private void bookmarkHashtags(Member actor, Member owner, String... hashtags) throws Exception {
+        var ids = new ArrayList<Long>();
+        for (String hashtag : hashtags) ids.add(hashtagId(owner, hashtag));
         mvc.perform(
                         post("/community/bookmarks")
                                 .with(as(actor))
@@ -84,7 +91,7 @@ class CommunityFeedScenarioTest extends ScenarioTestSupport {
                                                         "targetType",
                                                         "HASHTAG",
                                                         "targetIds",
-                                                        List.of(hashtagId(owner, hashtag)),
+                                                        ids,
                                                         "saveType",
                                                         "HASHTAG_BUNDLE"))))
                 .andExpect(status().isCreated());
@@ -240,6 +247,19 @@ class CommunityFeedScenarioTest extends ScenarioTestSupport {
                 .andExpect(okEnvelope())
                 .andExpect(jsonPath("$.data.basisHashtags", hasSize(0)))
                 .andExpect(jsonPath("$.data.mindmaps", hasSize(0)));
+    }
+
+    @Test
+    @DisplayName("최근 저장 기반(COM-6-2): 추천 기준 해시태그는 최근 저장 중 나온 북마크 수가 많은 순이고, 같으면 최근에 저장한 순이다")
+    void recentBookmarkBasisOrderedByFrequency() throws Exception {
+        // 같은 선택은 북마크 하나로 합쳐지므로, 야간열차를 서로 다른 두 북마크에 담는다
+        bookmarkHashtags(me, wanderer.member(), "야간열차", "프라하");
+        bookmarkHashtag(me, wanderer.member(), "야간열차");
+        bookmarkHashtag(me, foodtrip, "미슐랭");
+
+        mvc.perform(get(BY_RECENT_BOOKMARKS).with(as(me)))
+                .andExpect(okEnvelope())
+                .andExpect(jsonPath("$.data.basisHashtags").value(contains("야간열차", "미슐랭", "프라하")));
     }
 
     @Test

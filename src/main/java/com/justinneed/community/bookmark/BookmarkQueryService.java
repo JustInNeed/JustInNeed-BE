@@ -19,6 +19,7 @@ import com.justinneed.global.exception.ErrorCode;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -116,19 +117,32 @@ public class BookmarkQueryService {
                 live, live.stream().map(visible.sessionOf()::get).collect(Collectors.toSet()));
     }
 
-    /** 최근 저장 기반 추천의 기준 해시태그. 보이는 북마크만 최근 20개를 세고, 저장한 순서 그대로 돌려준다. */
+    /**
+     * 최근 저장 기반 추천의 기준 해시태그. 보이는 북마크만 최근 20개를 보고, 태그마다 나온 북마크 수가 많은 순 → 같으면 더 최근에 저장한 순으로 중복 없이(대소문자
+     * 무시) 돌려준다.
+     */
     public List<String> recentHashtags(Long userId) {
-        var names = new ArrayList<String>();
+        var first = new LinkedHashMap<String, String>();
+        var counts = new HashMap<String, Integer>();
         int[] counted = {0};
         scan(
                 userId,
                 paging -> bookmarks.findByUserId(userId, paging),
                 this::shownHashtags,
                 shown -> {
-                    names.addAll(shown);
+                    var inBookmark = new HashSet<String>();
+                    for (var tag : shown) {
+                        var key = CommunityTags.key(tag);
+                        if (!inBookmark.add(key)) continue;
+                        first.putIfAbsent(key, tag);
+                        counts.merge(key, 1, Integer::sum);
+                    }
                     return ++counted[0] < RECENT_BOOKMARKS;
                 });
-        return names;
+        return first.entrySet().stream()
+                .sorted(Comparator.comparingInt(e -> -counts.get(e.getKey())))
+                .map(Map.Entry::getValue)
+                .toList();
     }
 
     private List<String> shownHashtags(CommunityBookmark b, Visible visible) {
