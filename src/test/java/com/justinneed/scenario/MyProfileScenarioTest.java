@@ -274,6 +274,26 @@ class MyProfileScenarioTest extends ScenarioTestSupport {
     }
 
     @Test
+    @DisplayName("[X-PRF-02] 내 프로필에만 내가 팔로우한 사람 수(팔로잉)가 오고, 탈퇴한 사람은 세지 않는다. 다른 사람 프로필 응답엔 없다")
+    void myFollowingCount() throws Exception {
+        Member third = member("third");
+        for (Member target : List.of(viewer, third))
+            mvc.perform(
+                            patch("/community/profiles/{id}/follow", target.getId())
+                                    .with(as(me))
+                                    .with(json(Map.of("following", true))))
+                    .andExpect(okEnvelope());
+        profile().andExpect(jsonPath("$.data.followingCount").value(2));
+
+        members.findById(third.getId()).orElseThrow().withdraw(null, java.time.LocalDateTime.now());
+        members.flush();
+        profile().andExpect(jsonPath("$.data.followingCount").value(1));
+
+        mvc.perform(get("/community/profiles/{id}", me.getId()).with(as(viewer)))
+                .andExpect(jsonPath("$.data.followingCount").doesNotExist());
+    }
+
+    @Test
     @DisplayName("세션이 하나도 없어도 프로필 · 목록 · 그래프가 빈 값으로 온다")
     void emptyMember() throws Exception {
         profile()

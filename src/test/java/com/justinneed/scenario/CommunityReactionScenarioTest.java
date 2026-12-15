@@ -503,4 +503,51 @@ class CommunityReactionScenarioTest extends ScenarioTestSupport {
         mvc.perform(patch(LIKE, prague.getId()).with(json(Map.of("liked", true))))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    @DisplayName("좋아요 누른 세션 모아 보기: 최근에 누른 순, 비공개가 되거나 작성자가 탈퇴하면 빠지고, 해제하면 사라진다")
+    void likedSessions() throws Exception {
+        String liked = "/community/me/likes/mindmaps";
+        BrowsingSession vienna = wanderer.vienna();
+        like(me, prague, true).andExpect(okEnvelope());
+        like(me, vienna, true).andExpect(okEnvelope());
+        like(other, prague, true).andExpect(okEnvelope());
+
+        mvc.perform(get(liked).with(as(me)))
+                .andExpect(okEnvelope())
+                .andExpect(jsonPath("$.data.mindmaps", hasSize(2)))
+                .andExpect(jsonPath("$.data.mindmaps[0].mindmapId").value(vienna.getId()))
+                .andExpect(jsonPath("$.data.mindmaps[0].likedByMe").value(true))
+                .andExpect(jsonPath("$.data.mindmaps[1].mindmapId").value(prague.getId()))
+                .andExpect(jsonPath("$.data.mindmaps[1].likeCount").value(2))
+                .andExpect(jsonPath("$.data.hasNext").value(false));
+        mvc.perform(get(liked).param("size", "1").with(as(me)))
+                .andExpect(jsonPath("$.data.mindmaps", hasSize(1)))
+                .andExpect(jsonPath("$.data.hasNext").value(true));
+        mvc.perform(get(liked).with(as(wanderer.member())))
+                .andExpect(jsonPath("$.data.mindmaps", hasSize(0)));
+
+        setPublic(vienna, false);
+        mvc.perform(get(liked).with(as(me)))
+                .andExpect(jsonPath("$.data.mindmaps", hasSize(1)))
+                .andExpect(jsonPath("$.data.mindmaps[0].mindmapId").value(prague.getId()));
+        setPublic(vienna, true);
+        like(me, prague, false).andExpect(okEnvelope());
+        mvc.perform(get(liked).with(as(me)))
+                .andExpect(jsonPath("$.data.mindmaps", hasSize(1)))
+                .andExpect(jsonPath("$.data.mindmaps[0].mindmapId").value(vienna.getId()));
+
+        withdraw(wanderer.member());
+        mvc.perform(get(liked).with(as(me))).andExpect(jsonPath("$.data.mindmaps", hasSize(0)));
+    }
+
+    @Test
+    @DisplayName("좋아요 누른 세션: 잘못된 페이지는 400, 로그인하지 않으면 401")
+    void likedSessionsRequest() throws Exception {
+        String liked = "/community/me/likes/mindmaps";
+        mvc.perform(get(liked).param("page", "-1").with(as(me))).andExpect(status().isBadRequest());
+        mvc.perform(get(liked).param("size", "101").with(as(me)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(liked)).andExpect(status().isUnauthorized());
+    }
 }

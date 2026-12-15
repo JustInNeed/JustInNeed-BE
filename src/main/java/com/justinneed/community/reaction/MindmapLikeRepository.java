@@ -4,6 +4,8 @@ import com.justinneed.community.card.CardCounts;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -40,6 +42,16 @@ public interface MindmapLikeRepository extends Repository<MindmapLike, Long> {
             "select l.sessionId from MindmapLike l where l.actorId = :actorId and l.sessionId in :sessionIds")
     List<Long> findLikedSessions(
             @Param("actorId") Long actorId, @Param("sessionIds") Collection<Long> sessionIds);
+
+    // 내가 좋아요 누른 세션 — 지금 공개 카드이고 작성자가 탈퇴하지 않은 것만, 최근에 누른 순
+    @Query(
+            """
+            select l.sessionId from MindmapLike l where l.actorId = :actorId
+            and exists (select c.sessionId from CommunityCardRow c where c.sessionId = l.sessionId
+                and exists (select m.id from Member m where m.id = c.ownerId and m.withdrawnAt is null))
+            order by l.createdAt desc, l.id desc
+            """)
+    Slice<Long> findLikedVisibleSessions(@Param("actorId") Long actorId, Pageable pageable);
 
     // 회원 탈퇴 때 그 회원의 행을 한 번에 지운다
     @Modifying

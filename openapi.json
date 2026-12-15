@@ -748,6 +748,25 @@
         "required" : [ "data", "message", "success" ],
         "type" : "object"
       },
+      "ApiResponseLikedMindmaps" : {
+        "properties" : {
+          "data" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/LikedMindmaps"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "message" : {
+            "type" : [ "string", "null" ]
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "data", "message", "success" ],
+        "type" : "object"
+      },
       "ApiResponseListInterestView" : {
         "properties" : {
           "data" : {
@@ -2381,6 +2400,21 @@
         "required" : [ "code", "hashtag", "interestCount", "interestId" ],
         "type" : "object"
       },
+      "LikedMindmaps" : {
+        "properties" : {
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "mindmaps" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CommunityCard"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "hasNext", "mindmaps" ],
+        "type" : "object"
+      },
       "LoginTokenResponse" : {
         "properties" : {
           "accessToken" : {
@@ -2604,6 +2638,10 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "followingCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
           "hashtags" : {
             "items" : {
               "$ref" : "#/components/schemas/TagView"
@@ -2652,7 +2690,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "bio", "followerCount", "hashtags", "interests", "likeCount", "nickname", "pinnedSessions", "sharedSessionCount", "topHashtags", "totalNodeCount", "userId", "visibility" ],
+        "required" : [ "bio", "followerCount", "followingCount", "hashtags", "interests", "likeCount", "nickname", "pinnedSessions", "sharedSessionCount", "topHashtags", "totalNodeCount", "userId", "visibility" ],
         "type" : "object"
       },
       "MySession" : {
@@ -4370,7 +4408,7 @@
     },
     "/community/me/bookmarks/mindmaps" : {
       "get" : {
-        "operationId" : "mindmaps_3",
+        "operationId" : "mindmaps_4",
         "parameters" : [ {
           "in" : "query",
           "name" : "page",
@@ -4636,6 +4674,43 @@
           }
         },
         "tags" : [ "interest-delete-controller" ]
+      }
+    },
+    "/community/me/likes/mindmaps" : {
+      "get" : {
+        "operationId" : "mindmaps_3",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "default" : 10,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseLikedMindmaps"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "liked-query-controller" ]
       }
     },
     "/community/me/mindmap" : {
