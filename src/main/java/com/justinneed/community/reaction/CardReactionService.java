@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,6 +55,15 @@ public class CardReactionService {
         this.clock = clock;
     }
 
+    /** 내가 좋아요 누른 세션 카드 (북마크 화면 "좋아요 누른 세션" 탭). 공개에서 빠지면 목록에서도 빠지고 다시 공개하면 돌아온다 */
+    @Transactional(readOnly = true)
+    public LikedMindmaps liked(Long actor, int page, int size) {
+        if (page < 0 || size < 1 || size > 100)
+            throw new CustomException(ErrorCode.INVALID_PAGE_REQUEST);
+        var found = likes.findLikedVisibleSessions(actor, PageRequest.of(page, size));
+        return new LikedMindmaps(reader.cards(found.getContent(), actor), found.hasNext());
+    }
+
     public LikeView like(Long actor, Long sessionId, boolean liked) {
         var card = visible(sessionId, actor);
         if (actor.equals(card.owner().userId()))
@@ -90,4 +100,6 @@ public class CardReactionService {
     public record LikeView(long likeCount, boolean likedByMe) {}
 
     public record BookmarkView(long bookmarkCount, @Nullable Long bookmarkId) {}
+
+    public record LikedMindmaps(List<CommunityCard> mindmaps, boolean hasNext) {}
 }
