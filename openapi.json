@@ -4427,6 +4427,14 @@
             "format" : "int32",
             "type" : "integer"
           }
+        }, {
+          "in" : "query",
+          "name" : "target",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "NODE", "HASHTAG" ],
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {

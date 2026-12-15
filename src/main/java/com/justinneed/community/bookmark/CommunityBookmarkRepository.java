@@ -15,6 +15,9 @@ public interface CommunityBookmarkRepository extends JpaRepository<CommunityBook
     Slice<CommunityBookmark> findByUserIdAndSaveType(
             Long userId, SaveType saveType, Pageable pageable);
 
+    Slice<CommunityBookmark> findByUserIdAndSaveTypeAndTargetType(
+            Long userId, SaveType saveType, TargetType targetType, Pageable pageable);
+
     Optional<CommunityBookmark> findByIdAndUserId(Long id, Long userId);
 
     Optional<CommunityBookmark> findByUserIdAndSelectionKey(Long userId, String selectionKey);

@@ -99,8 +99,28 @@ public class BookmarkQueryService {
     }
 
     public Mindmaps mindmaps(Long userId, int page, int size) {
+        return mindmaps(userId, page, size, null);
+    }
+
+    /**
+     * target 을 넘기면 그 대상으로 저장한 미니 마인드맵만 준다. 북마크 화면은 해시태그를 골라 저장한 것(HASHTAG)을 해시태그 묶음 탭에, 카드 · 노드로
+     * 저장한 것(NODE)을 마인드맵 탭에 나눠 보여준다. null 이면 전부
+     */
+    public Mindmaps mindmaps(Long userId, int page, int size, @Nullable TargetType target) {
         profiles.read(userId);
-        var found = page(userId, SaveType.MINI_MINDMAP, page, size, this::mindmap);
+        var found =
+                page(
+                        page,
+                        size,
+                        target == null
+                                ? paging ->
+                                        bookmarks.findByUserIdAndSaveType(
+                                                userId, SaveType.MINI_MINDMAP, paging)
+                                : paging ->
+                                        bookmarks.findByUserIdAndSaveTypeAndTargetType(
+                                                userId, SaveType.MINI_MINDMAP, target, paging),
+                        userId,
+                        this::mindmap);
         return new Mindmaps(found.items(), found.hasNext());
     }
 
@@ -160,11 +180,25 @@ public class BookmarkQueryService {
             int page,
             int size,
             BiFunction<CommunityBookmark, Visible, T> view) {
+        return page(
+                page,
+                size,
+                paging -> bookmarks.findByUserIdAndSaveType(userId, type, paging),
+                userId,
+                view);
+    }
+
+    private <T> VisiblePage<T> page(
+            int page,
+            int size,
+            Function<Pageable, Slice<CommunityBookmark>> rows,
+            Long userId,
+            BiFunction<CommunityBookmark, Visible, T> view) {
         long[] skipped = {paging(page, size).getOffset()};
         var items = new ArrayList<T>();
         scan(
                 userId,
-                paging -> bookmarks.findByUserIdAndSaveType(userId, type, paging),
+                rows,
                 view,
                 item -> {
                     if (skipped[0] > 0) {
