@@ -23,9 +23,13 @@ public interface ExcludedUrlRepository extends JpaRepository<ExcludedUrl, Long> 
 
     long countByMemberIdAndUrlIn(Long memberId, Collection<String> urls);
 
-    long countByMemberIdAndUrlInAndExcludedTrue(Long memberId, Collection<String> urls);
+    // 100개 제한은 직접 추가한 URL 만 센다 (#150)
+    long countByMemberIdAndDefaultUrlFalse(Long memberId);
 
-    List<ExcludedUrl> findByMemberIdAndDefaultUrlTrueAndExcludedFalse(Long memberId);
+    long countByMemberIdAndDefaultUrlTrue(Long memberId);
+
+    long countByMemberIdAndUrlInAndDefaultUrlTrueAndExcludedTrue(
+            Long memberId, Collection<String> urls);
 
     // 회원 탈퇴 때 그 회원의 행을 한 번에 지운다
     @Modifying

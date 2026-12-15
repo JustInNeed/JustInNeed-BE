@@ -51,6 +51,17 @@ public class ExcludedUrl extends BaseEntity {
         this.excluded = excluded;
     }
 
+    // 직접 추가해 둔 URL 이 기본 URL 이 되면 기본으로 바꾸고 켠다 (#150)
+    public void markDefault() {
+        this.defaultUrl = true;
+        this.excluded = true;
+    }
+
+    // 기본 목록에서 빠진 URL 은 직접 추가한 URL 처럼 남겨 사용자가 끄거나 지울 수 있게 한다 (#150)
+    public void unmarkDefault() {
+        this.defaultUrl = false;
+    }
+
     public Long getId() {
         return id;
     }

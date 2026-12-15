@@ -145,15 +145,16 @@ class ExcludedUrlCollectionScenarioTest extends ScenarioTestSupport {
     }
 
     @Test
-    @DisplayName("[X-SET-02 S2] naver.com 을 제외해도 하위 도메인 mail.naver.com 페이지는 원본에 남는다")
+    @DisplayName(
+            "[X-SET-02 S2] naver.com 을 제외해도 하위 도메인 cafe.naver.com 페이지는 원본에 남는다 (mail.naver.com 은 기본 URL, #150)")
     void subdomainPageIsKept() throws Exception {
         addExcluded("naver.com");
 
-        JsonNode bundle = collectOn("https://mail.naver.com");
+        JsonNode bundle = collectOn("https://cafe.naver.com");
 
         assertThat(bundle.path("pages").size()).isEqualTo(1);
         assertThat(bundle.path("pages").get(0).path("meta").path("url").asString())
-                .isEqualTo("https://mail.naver.com/a");
+                .isEqualTo("https://cafe.naver.com/a");
         assertThat(bundle.path("session").path("focusMs").asLong()).isEqualTo(1200L);
     }
 
